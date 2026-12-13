@@ -37,6 +37,22 @@ These defaults were approved for the whole project. Full rationale lives in the 
 - CodeZero usage must be genuine and recorded honestly in `docs/code0-usage.md`.
 - Phase 1 test-DB note: `mongodb-memory-server` remains the intended integration-test database strategy. In Phase 1 it verifies the test harness; `/ready` success and failure are verified with injected database state plus a live process check. A full mongoose-over-memory-server test was deferred after a Jest-specific client-metadata handshake incompatibility with mongoose 9; revisit with `MONGODB_TEST_URI` in a later phase.
 
+## Phase 2 authentication decisions
+
+- Registration creates an active account immediately and does not auto-login. No OTP or email verification.
+- Passwords use bcrypt cost 12. JWT access tokens are HS256, 15 minutes, pinned on both sign and verify.
+- Refresh tokens are 48 random bytes, stored only as SHA-256 hashes, with 7-day expiry and 30-day post-event retention.
+- Rotation: lease claim → preallocated successor id → encrypted envelope → successor record → conditional parent finalization. Envelope precedes successor so crashes are recoverable.
+- Delivery envelopes use AES-256-GCM with env-only active/previous key ids. Plaintext tokens and keys are never stored or logged.
+- `purgeAt` TTL is housekeeping only; auth and reuse decisions always use application timestamps.
+- Legitimate refresh races inside the 30s grace window receive `REFRESH_RACE` or are recovered from the envelope without family revocation. Reuse after the window, a revoked successor/family, or an auth-tag failure revokes the family and increments `tokenVersion`.
+- Fingerprint mismatch inside the grace window is logged but not punitive; IP changes from mobile networks, NAT or VPNs are not proof of theft.
+- Missing encryption key is a retryable 503, not token theft. Auth-tag failure is a security failure.
+- Jest requires a static `os` runtime adapter for MongoDB client metadata; configured in the test DB helper.
+- Hardening: envelopes carry `familyId`; revocation deletes envelopes by family and re-queries after the update. Rotation rechecks parent/family state before successor creation and finalization and revokes orphan successors. Reconciliation decrypts envelopes first, skips when keys are unavailable, and treats auth failures as family revocations. Reconciliation reruns on MongoDB reconnection with non-overlapping execution.
+- Auth rate limits are separate and env-configurable; successful logins do not consume the failed-login allowance; failed logins are keyed by HMAC of the normalized email. Unknown users perform a dummy bcrypt comparison.
+- Cookie `maxAge` is derived from `REFRESH_TOKEN_TTL_MS`; previous encryption key and key id must be configured together.
+
 ## Deferred work
 
 OTP generation/verification, email verification during registration, and forgot/reset-password flows are stretch features. No placeholder code, fields or disabled checks for them exist in the initial build.

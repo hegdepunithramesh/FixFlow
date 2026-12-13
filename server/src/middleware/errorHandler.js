@@ -30,7 +30,10 @@ function createErrorHandler(logger) {
     }
 
     const logPayload = { reqId: req?.id, err: err.message };
-    if (status >= 500) {
+    if (err && err.code === 11000) {
+      const index = err.keyPattern ? Object.keys(err.keyPattern).join(',') : 'unknown';
+      logger.warn({ reqId: req?.id, code: 'DUPLICATE_KEY', index }, 'duplicate key rejected');
+    } else if (status >= 500) {
       logger.error(logPayload, 'unhandled error');
     } else {
       logger.warn(logPayload, 'request rejected');

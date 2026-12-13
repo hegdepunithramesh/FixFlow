@@ -8,26 +8,35 @@ const REDACTED_PATHS = [
   'password',
   'passwordHash',
   'token',
+  'refreshToken',
+  'tokenHash',
+  'encryptedToken',
+  'ciphertext',
+  'authTag',
+  'iv',
+  'encryptionKey',
+  'REFRESH_TOKEN_ENCRYPTION_KEY',
+  'FINGERPRINT_HASH_SECRET',
   'code',
   'payload',
   '*.password',
   '*.token',
 ];
 
-function createLogger(env) {
+function createLogger(env, stream) {
   const options = {
     level: env.LOG_LEVEL,
     redact: { paths: REDACTED_PATHS, censor: '[Redacted]' },
   };
 
-  if (env.NODE_ENV === 'development' && env.LOG_LEVEL !== 'silent') {
+  if (!stream && env.NODE_ENV === 'development' && env.LOG_LEVEL !== 'silent') {
     options.transport = {
       target: 'pino-pretty',
       options: { colorize: true, translateTime: 'SYS:standard' },
     };
   }
 
-  return pino(options);
+  return stream ? pino(options, stream) : pino(options);
 }
 
 module.exports = { createLogger };
