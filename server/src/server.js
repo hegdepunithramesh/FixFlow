@@ -2,7 +2,10 @@ require('dotenv').config();
 
 const { parseEnv } = require('./config/env');
 const { createLogger } = require('./config/logger');
-const { connectDatabase, disconnectDatabase } = require('./config/database');
+const mongoose = require('mongoose');
+const { connectDatabase, disconnectDatabase, getDatabaseState } = require('./config/database');
+const { reconcileAbandonedRotations } = require('./services/token.service');
+const { createReconciliationCoordinator } = require('./services/reconciliationCoordinator');
 const { createApp } = require('./app');
 
 async function main() {
@@ -11,6 +14,17 @@ async function main() {
 
   // A database failure must not prevent the API from starting: /ready reports it.
   await connectDatabase(env, logger);
+
+  const coordinator = createReconciliationCoordinator({
+    logger,
+    reconcile: (log) => reconcileAbandonedRotations(log, env),
+  });
+
+  if (getDatabaseState() === 1) {
+    await coordinator.run();
+  }
+  // Reconciles again if MongoDB reconnects later. Non-fatal and non-overlapping.
+  coordinator.listen(mongoose.connection);
 
   const app = createApp({ env, logger });
   const server = app.listen(env.PORT, () => {

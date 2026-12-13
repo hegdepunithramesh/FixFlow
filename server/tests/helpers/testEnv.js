@@ -10,6 +10,16 @@ function makeTestEnv(overrides = {}) {
     LOG_LEVEL: 'silent',
     RATE_LIMIT_WINDOW_MS: 900000,
     RATE_LIMIT_MAX: 100,
+    REGISTER_RATE_LIMIT_MAX: 5,
+    LOGIN_RATE_LIMIT_MAX: 10,
+    REFRESH_RATE_LIMIT_MAX: 30,
+    LOGOUT_RATE_LIMIT_MAX: 30,
+    FAILED_LOGIN_RATE_LIMIT_MAX: 5,
+    TRUST_PROXY: 0,
+    JWT_ACCESS_SECRET: 'test-jwt-access-secret-at-least-32-chars',
+    FINGERPRINT_HASH_SECRET: 'test-fingerprint-secret-at-least-32-chars',
+    REFRESH_TOKEN_ENCRYPTION_KEY: 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=',
+    REFRESH_TOKEN_ENCRYPTION_KEY_ID: 'v1',
     ...overrides,
   });
 }

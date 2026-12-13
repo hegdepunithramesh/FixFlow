@@ -1,3 +1,5 @@
+const { REFRESH_TOKEN_TTL_MS } = require('./constants');
+
 /**
  * Cookie policy for refresh and future CSRF cookies.
  *
@@ -19,7 +21,7 @@ function createCookieOptions(env) {
     secure: isProduction,
     sameSite,
     path: '/api/auth',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: REFRESH_TOKEN_TTL_MS,
     ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
   };
 }

@@ -9,11 +9,12 @@ function createApp({ env, logger, getDatabaseState } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY ?? (env.NODE_ENV === 'production' ? 1 : 0));
   app.use(createRequestContext(logger));
   app.use(createSecurityMiddleware());
   app.use(createCorsMiddleware(env));
   app.use(express.json({ limit: '1mb' }));
-  app.use(createRoutes({ env, getDatabaseState }));
+  app.use(createRoutes({ env, logger, getDatabaseState }));
   app.use(createNotFoundHandler());
   app.use(createErrorHandler(logger));
 
