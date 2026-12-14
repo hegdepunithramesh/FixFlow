@@ -1,58 +1,101 @@
-# Architecture Decisions
+# Architecture Decision Register
 
-These defaults were approved for the whole project. Full rationale lives in the approved architecture v3.
+This is the permanent decision register for FixFlow through Phase 3 Batches 1–8. Source and tests are authoritative for implemented behavior. Each decision has a stable ID: `D-xx` for implemented decisions and `P-xx` for approved planned decisions. `D-54` (mandatory Reporter organization selection) is implemented. Full rationale is in `docs/architecture.md`; endpoint contracts are in `docs/api.md`.
 
-## Resolved defaults
+## Implemented defaults and decisions
 
-| #   | Decision                               | Default                                                                                                                                                                                                                                       |
-| --- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Technician visibility                  | Assigned + unassigned issues only; technicians may create issues                                                                                                                                                                              |
-| 2   | Technician reassignment                | Strictly Owner/Admin                                                                                                                                                                                                                          |
-| 3   | Reopen                                 | Owner/Admin and assigned technician, from `resolved` only, reason mandatory, assignee retained                                                                                                                                                |
-| 4   | Reporter delete/restore                | Only own issues while `open`; recycle bin shows own deleted issues                                                                                                                                                                            |
-| 5   | Upvote                                 | Removable toggle, one per user, informational only                                                                                                                                                                                            |
-| 6   | Analytics visibility                   | Owner/Admin only                                                                                                                                                                                                                              |
-| 7   | Activity records on permanent deletion | Retain immutable logs; delete operational records only                                                                                                                                                                                        |
-| 8   | CSRF                                   | Origin/Referer allow-list check on mutations; double-submit not enabled                                                                                                                                                                       |
-| 9   | Tokens                                 | Access 15 min, refresh 7 days; production custom domains under one parent domain with `Secure` and `SameSite=Lax`; fallback `SameSite=None; Secure`; exact-origin CORS + credentials; logout revokes current family, `logout-all` revokes all |
-| 10  | Owner transfer                         | Any active member; previous Owner becomes Admin                                                                                                                                                                                               |
-| 11  | Organization archive                   | Archive-only; memberships and invitations retained, access blocked                                                                                                                                                                            |
-| 12  | Invitations                            | Non-registered emails allowed; 7-day expiry; Owner role never invitable                                                                                                                                                                       |
-| 13  | Attachments                            | Direct signed upload; 10 MB per file, 10 files per issue; JPEG, PNG, WebP, PDF                                                                                                                                                                |
-| 14  | Resolution note                        | Required on the `resolve` transition only                                                                                                                                                                                                     |
-| 15  | Test database                          | `mongodb-memory-server` with optional `MONGODB_TEST_URI` override                                                                                                                                                                             |
-| 16  | Email provider                         | Resend behind `config/emailProvider.js`; swappable in one file                                                                                                                                                                                |
-| 17  | Outbox processor                       | Render Cron Job calling a secret-guarded endpoint; no Redis and no separate worker service                                                                                                                                                    |
-| 18  | Invitation token                       | Encrypted in outbox payload, redacted from logs, cleared after successful delivery                                                                                                                                                            |
+| ID     | Decision             | Implemented default                                                                                                                                                                                                                                                              |
+| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `D-01` | CSRF                 | Origin/Referer allow-list check on mutations; double-submit not enabled                                                                                                                                                                                                          |
+| `D-02` | Tokens               | Access 15 min; refresh 7 days with 30-day post-event retention; production custom domains under one parent domain with `Secure` + `SameSite=Lax`, fallback `SameSite=None; Secure`; exact-origin CORS + credentials; logout revokes the current family, `logout-all` revokes all |
+| `D-03` | Owner transfer       | Owner-only, initiated by the current Owner and serialized with a short-lived lock; target must be an active member with an active account; previous Owner becomes Admin                                                                                                          |
+| `D-04` | Organization archive | Archive-only (`ACTIVE` → `ARCHIVED`); memberships and invitations retained, access blocked                                                                                                                                                                                       |
+| `D-05` | Invitations          | Non-registered emails allowed; only `ADMIN`/`REPORTER` are invitational; `OWNER` and `TECHNICIAN` cannot be invited; 7-day expiry                                                                                                                                                |
+| `D-06` | Test database        | One-node `MongoMemoryReplSet` (WiredTiger, MongoDB 8.0.4) via `mongodb-memory-server` v12; transaction-capable; static `os` runtime adapter for Jest; no `MONGODB_TEST_URI` override exists in source                                                                            |
+| `D-07` | Platform Super Admin | Separate `PlatformAdmin` collection; CLI-only bootstrap; no public registration/bootstrap/grant endpoint; platform actions in `PlatformAuditLog`                                                                                                                                 |
 
-## Final refinements
+## Phase 1 foundation (implemented)
 
-- Node.js 22 LTS for local development, `engines` and GitHub Actions.
-- ESLint 9 flat configuration in `eslint.config.js`.
-- `GET /health` for liveness; `GET /ready` for MongoDB-aware readiness; no sensitive infrastructure details.
-- Environment validation is a pure `parseEnv(raw)` factory; tests use controlled values and never read a real `.env`.
-- Origin validation: exact `Origin`; if absent, derive from `Referer`; reject mutations when neither establishes an allowed origin. Tests and local dev configure trusted origins explicitly.
-- Tests are written in every phase, not deferred.
-- Deadline priority: secure core functionality and tests over optional polish or stretch features.
-- CodeZero usage must be genuine and recorded honestly in `docs/code0-usage.md`.
-- Phase 1 test-DB note: `mongodb-memory-server` remains the intended integration-test database strategy. In Phase 1 it verifies the test harness; `/ready` success and failure are verified with injected database state plus a live process check. A full mongoose-over-memory-server test was deferred after a Jest-specific client-metadata handshake incompatibility with mongoose 9; revisit with `MONGODB_TEST_URI` in a later phase.
+- `D-08` — Node.js 22 LTS for local development, `engines` and GitHub Actions.
+- `D-09` — ESLint 9 flat configuration in `eslint.config.js`.
+- `D-10` — `GET /health` for liveness; `GET /ready` for MongoDB-aware readiness; no sensitive infrastructure details.
+- `D-11` — Environment validation is a pure `parseEnv(raw)` factory; tests use controlled values and never read a real `.env`.
+- `D-12` — Origin validation: exact `Origin`; if absent, derive from `Referer`; reject mutations when neither establishes an allowed origin. Tests and local dev configure trusted origins explicitly.
+- `D-13` — Tests are written in every phase, not deferred.
+- `D-14` — Deadline priority: secure core functionality and tests over optional polish or stretch features.
+- `D-15` — CodeZero usage must be genuine and recorded honestly in `docs/code0-usage.md`.
 
-## Phase 2 authentication decisions
+## Phase 2 authentication (implemented)
 
-- Registration creates an active account immediately and does not auto-login. No OTP or email verification.
-- Passwords use bcrypt cost 12. JWT access tokens are HS256, 15 minutes, pinned on both sign and verify.
-- Refresh tokens are 48 random bytes, stored only as SHA-256 hashes, with 7-day expiry and 30-day post-event retention.
-- Rotation: lease claim → preallocated successor id → encrypted envelope → successor record → conditional parent finalization. Envelope precedes successor so crashes are recoverable.
-- Delivery envelopes use AES-256-GCM with env-only active/previous key ids. Plaintext tokens and keys are never stored or logged.
-- `purgeAt` TTL is housekeeping only; auth and reuse decisions always use application timestamps.
-- Legitimate refresh races inside the 30s grace window receive `REFRESH_RACE` or are recovered from the envelope without family revocation. Reuse after the window, a revoked successor/family, or an auth-tag failure revokes the family and increments `tokenVersion`.
-- Fingerprint mismatch inside the grace window is logged but not punitive; IP changes from mobile networks, NAT or VPNs are not proof of theft.
-- Missing encryption key is a retryable 503, not token theft. Auth-tag failure is a security failure.
-- Jest requires a static `os` runtime adapter for MongoDB client metadata; configured in the test DB helper.
-- Hardening: envelopes carry `familyId`; revocation deletes envelopes by family and re-queries after the update. Rotation rechecks parent/family state before successor creation and finalization and revokes orphan successors. Reconciliation decrypts envelopes first, skips when keys are unavailable, and treats auth failures as family revocations. Reconciliation reruns on MongoDB reconnection with non-overlapping execution.
-- Auth rate limits are separate and env-configurable; successful logins do not consume the failed-login allowance; failed logins are keyed by HMAC of the normalized email. Unknown users perform a dummy bcrypt comparison.
-- Cookie `maxAge` is derived from `REFRESH_TOKEN_TTL_MS`; previous encryption key and key id must be configured together.
+- `D-16` — Registration creates an active account immediately and does not auto-login. OTP, email verification and password reset are planned, not implemented.
+- `D-17` — Passwords use bcrypt cost 12. JWT access tokens are HS256, 15 minutes, pinned on both sign and verify. Custom claims are minimal: `sub`, `ver`, `jti` — no role, organization or platform claim.
+- `D-18` — Refresh tokens are 48 random bytes, stored only as SHA-256 hashes, with 7-day expiry and 30-day post-event retention.
+- `D-19` — Rotation: lease claim → preallocated successor id → encrypted envelope → successor record → conditional parent finalization. The envelope precedes the successor so crashes are recoverable.
+- `D-20` — Delivery envelopes use AES-256-GCM with env-only active/previous key ids. Plaintext tokens and keys are never stored or logged.
+- `D-21` — `purgeAt` TTL is housekeeping only; auth and reuse decisions always use application timestamps.
+- `D-22` — Legitimate refresh races inside the 30s grace window receive `REFRESH_RACE` or are recovered from the envelope without family revocation. Reuse after the window, a revoked successor/family, or an auth-tag failure revokes the family and increments `tokenVersion`.
+- `D-23` — Fingerprint mismatch inside the grace window is logged but not punitive; IP changes from mobile networks, NAT or VPNs are not proof of theft.
+- `D-24` — Missing encryption key is a retryable 503, not token theft. Auth-tag failure is a security failure.
+- `D-25` — Jest requires a static `os` runtime adapter for MongoDB client metadata; configured in the test DB helper (`D-06`).
+- `D-26` — Hardening: envelopes carry `familyId`; revocation deletes envelopes by family and re-queries after the update. Rotation rechecks parent/family state before successor creation and finalization and revokes orphan successors. Reconciliation decrypts envelopes first, skips when keys are unavailable, and treats auth failures as family revocations. Reconciliation reruns on MongoDB reconnection with non-overlapping execution.
+- `D-27` — Auth rate limits are separate and env-configurable; successful logins do not consume the failed-login allowance; failed logins are keyed by HMAC of the normalized email. Unknown users perform a dummy bcrypt comparison.
+- `D-28` — Cookie `maxAge` is derived from `REFRESH_TOKEN_TTL_MS`; previous encryption key and key id must be configured together.
 
-## Deferred work
+## Phase 3 models and indexes (implemented)
 
-OTP generation/verification, email verification during registration, and forgot/reset-password flows are stretch features. No placeholder code, fields or disabled checks for them exist in the initial build.
+- `D-29` — Canonical organization membership roles are exactly uppercase `OWNER`, `ADMIN`, `REPORTER`. `TECHNICIAN` is a registration path represented by `TechnicianProfile`, not a membership role; `SUPER_ADMIN` is represented separately by `PlatformAdmin`; `users` has no organization or role field.
+- `D-30` — Organization status: `ACTIVE`, `ARCHIVED`. Membership status: `ACTIVE`, `REMOVED`. Removal is soft; invitation acceptance/direct join may reactivate a `REMOVED` membership.
+- `D-31` — Organization visibility: `PUBLIC`, `PRIVATE`. Joining settings: `directJoiningEnabled`, `requireJoinCode`, hashed `joinCodeHash` (`select: false`) and `joinCodeRotatedAt`; a PRIVATE organization cannot allow code-free direct joining.
+- `D-32` — Invitation statuses: `PENDING`, `ACCEPTED`, `REJECTED`, `REVOKED`, `EXPIRED`; invitational roles are `ADMIN` and `REPORTER` only (`INVITABLE_ROLES`). Invitations store only `tokenHash` with a 7-day expiry.
+- `D-33` — AdminJoinRequest statuses: `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`.
+- `D-34` — PlatformAdmin statuses: `ACTIVE`, `REVOKED`. TechnicianProfile verification: `PENDING_VERIFICATION`, `VERIFIED`, `SUSPENDED`; availability: `AVAILABLE`, `UNAVAILABLE`.
+- `D-35` — Organization slugs are server-generated with a random suffix, unique and immutable; duplicate slugs are retried with a bounded attempt count. Transfer-lock fields are internal and excluded from public responses.
+- `D-36` — `AuditLog` (organization-scoped) and `PlatformAuditLog` (platform-scoped) are separate collections with separate action/target enums. Both are application-level append-only: no `updatedAt`, no update/delete endpoints or methods, and Mongoose hooks reject mutation.
+- `D-37` — Critical indexes cover users, refresh tokens, delivery envelopes, organizations, memberships (`organizationId + userId` unique and partial unique active `OWNER`), invitations (unique `tokenHash` and partial unique pending email), admin join requests, platform admins, platform audit logs, technician profiles and audit logs.
+- `D-38` — Index verification reads existing definitions first, refuses conflicting indexes, never drops/replaces indexes, and throws visibly on missing or misconfigured critical indexes.
+
+## Phase 3 organization, membership and invitations (implemented)
+
+- `D-39` — Organization creation is transactional: organization, OWNER membership and `organization.created` audit commit or roll back together.
+- `D-40` — Organization listing includes only ACTIVE organizations with an ACTIVE membership for the authenticated user; `GET /api/organizations/discover` returns only ACTIVE + PUBLIC organizations.
+- `D-41` — Organization updates allow name, type, description, address, city, state and pinCode for Owners and Admins; joining settings and join codes are Owner-only; archival is Owner-only.
+- `D-42` — Membership removal is soft via `REMOVED`; target Owners cannot be removed or demoted through ordinary endpoints, and the last active Owner cannot be removed. Admins may only assign `REPORTER` and cannot modify another Admin.
+- `D-43` — Ownership transfer is serialized with an organization lock and performed in one transaction; previous Owner becomes Admin.
+- `D-44` — Invitation creation expires stale PENDING invitations before duplicate checks. Acceptance requires authenticated email match, validates expiry and active organization, atomically claims PENDING, and creates or reactivates exactly one membership.
+- `D-45` — Raw invitation tokens are returned once only when `NODE_ENV !== 'production'`; `tokenHash` is never returned. In production the raw token is not returned; email delivery is a planned future integration (`P-10`, `P-12`), not yet implemented.
+- `D-46` — Audit records are written only through the central audit services and are protected by Mongoose append-only hooks.
+- `D-47` — `npm run verify:transactions --workspace server` verifies the configured `MONGODB_URI` deployment supports commit and rollback.
+
+## Phase 3 platform, technicians, registration and joining (implemented)
+
+- `D-48` — Platform Super Admin bootstrap is CLI-only (`npm run bootstrap:super-admin --workspace server`), requires `--email=` or `SUPER_ADMIN_EMAIL`, full validated env, a live database with verified indexes, and an existing active user. It creates/reactivates a `PlatformAdmin` and writes `platform_admin.granted` to `PlatformAuditLog` in one transaction. No HTTP route grants or revokes platform privileges.
+- `D-49` — All `/api/platform/**` routes require an ACTIVE `PlatformAdmin` record; technician verify/suspend are platform actions independent of organization roles and are recorded in `PlatformAuditLog`.
+- `D-50` — A technician needs no organization membership; profile creation always starts at `PENDING_VERIFICATION`. Only active Platform Super Admins can verify (`PENDING_VERIFICATION` → `VERIFIED`) or suspend (`VERIFIED`/`PENDING_VERIFICATION` → `SUSPENDED`). A SUSPENDED technician may request reverification. The implemented organization-facing directory lists only `VERIFIED` + `AVAILABLE` profiles; this is distinct from the planned issue-level technician visibility (`P-01`).
+- `D-51` — Four registration paths (`OWNER`, `ADMIN`, `REPORTER`, `TECHNICIAN`) share one transactional `POST /api/auth/register`. OWNER creates User + Organization + OWNER membership; ADMIN creates a PENDING AdminJoinRequest; TECHNICIAN creates a PENDING profile. Registration does not auto-login; JWT stays minimal (`sub`, `ver`, `jti`) and `/api/auth/me` derives capabilities from MongoDB. Reporter organization selection is governed by `D-54`.
+- `D-52` — Admin join requests are created by ADMIN registration or an authenticated request; only an Owner reviews them (self-review forbidden), and approval transactionally creates/upgrades an ADMIN membership.
+- `D-53` — Join codes are 8 characters, stored only as a SHA-256 hash and verified with a constant-time comparison. The raw code is returned once at creation/rotation; hashes never appear in responses. Only Owners change joining settings or rotate codes.
+
+## Reporter organization selection (implemented)
+
+- `D-54` — **Reporter registration requires organization selection.** Every Reporter account belongs to an organization, avoiding incomplete onboarding and ambiguous account state. `organizationId` is required by `reporterRegisterSchema`, and `authService.register` always joins through the existing organization joining service: the organization must exist and be ACTIVE, direct joining must be enabled, and a valid join code is required when `requireJoinCode` is set. User and REPORTER Membership are created in one transaction with rollback on any failure; the membership role is always `REPORTER`. Missing/invalid organization IDs fail with `VALIDATION_ERROR`, and invalid/archived organizations, disabled joining and missing/invalid join codes fail safely without persisting a User. Registration does not auto-login. Frontend organization discovery/selection remains a future Batch 9 concern; the backend contract is fully enforced.
+
+## Planned decisions — future phases (not implemented)
+
+| ID     | Decision                                | Planned default                                                                                |
+| ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `P-01` | Technician visibility (issues)          | Assigned + unassigned issues only; technicians may create issues                               |
+| `P-02` | Technician reassignment (issues)        | Strictly Owner/Admin                                                                           |
+| `P-03` | Reopen                                  | Owner/Admin and assigned technician, from `resolved` only, reason mandatory, assignee retained |
+| `P-04` | Reporter delete/restore                 | Only own issues while `open`; recycle bin shows own deleted issues                             |
+| `P-05` | Upvote                                  | Removable toggle, one per user, informational only                                             |
+| `P-06` | Analytics visibility                    | Owner/Admin only                                                                               |
+| `P-07` | Activity on permanent deletion          | Retain immutable logs; delete operational records only                                         |
+| `P-08` | Attachments                             | Direct signed upload; 10 MB per file, 10 files per issue; JPEG, PNG, WebP, PDF                 |
+| `P-09` | Resolution note                         | Required on the `resolve` transition only                                                      |
+| `P-10` | Email provider                          | Resend behind `config/emailProvider.js`; swappable in one file (not yet present)               |
+| `P-11` | Outbox processor                        | Render Cron Job calling a secret-guarded endpoint; no Redis and no separate worker service     |
+| `P-12` | Invitation token in outbox              | Encrypted in outbox payload, redacted from logs, cleared after successful delivery             |
+| `P-13` | WorkAssignment, comments, notifications | Planned future scope; no endpoints, models or logic exist yet                                  |
+| `P-14` | OTP, email verification, password reset | Deferred stretch features; no placeholder fields or disabled checks exist                      |
+
+`P-01` concerns issue-level technician visibility only; it does not change the implemented global technician directory rule in `D-50`.

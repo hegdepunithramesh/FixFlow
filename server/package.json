@@ -9,7 +9,10 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "verify:transactions": "node scripts/verifyTransactions.js",
+    "bootstrap:super-admin": "node scripts/bootstrapSuperAdmin.js",
+    "audit:legacy-data": "node scripts/auditLegacyTechnicianData.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

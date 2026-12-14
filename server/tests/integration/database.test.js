@@ -5,7 +5,7 @@ describe('test database harness', () => {
 
   beforeAll(async () => {
     database = await startTestDb();
-  }, 60000);
+  }, 120000);
 
   afterAll(async () => {
     if (database) {

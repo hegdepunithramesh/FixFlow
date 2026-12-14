@@ -6,6 +6,7 @@ function toSafeUser(user) {
     id: user._id.toString(),
     name: user.name,
     email: user.email,
+    phone: user.phone ?? null,
     status: user.status,
     avatarUrl: user.avatarUrl,
     createdAt: user.createdAt,

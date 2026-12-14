@@ -2,20 +2,38 @@ const express = require('express');
 const { AppError } = require('../utils/AppError');
 const { createHealthRoutes } = require('./health.routes');
 const { createAuthRoutes } = require('./auth.routes');
+const { createOrganizationRoutes } = require('./organization.routes');
+const { createMembershipRoutes } = require('./membership.routes');
+const { createInvitationRoutes } = require('./invitation.routes');
+const { createAdminJoinRequestRoutes } = require('./adminJoinRequest.routes');
+const { createTechnicianRoutes } = require('./technician.routes');
+const { createPlatformAdminRoutes } = require('./platformAdmin.routes');
 const { createOriginCheck } = require('../middleware/originCheck');
+const { createReadinessGate } = require('../middleware/readinessGate');
 const { createApiRateLimiter } = require('../middleware/rateLimit');
 
-function createRoutes({ env, logger, getDatabaseState } = {}) {
+function createRoutes({ env, logger, getDatabaseState, readiness } = {}) {
   const router = express.Router();
 
-  router.use(createHealthRoutes({ getDatabaseState }));
+  // Health and readiness stay outside the readiness gate.
+  router.use(createHealthRoutes({ getDatabaseState, readiness }));
 
+  router.use('/api', createReadinessGate(readiness));
   router.use('/api', createOriginCheck(env.CLIENT_ORIGINS));
 
-  // Authenticated and organization routers are mounted ahead of the global limiter/404.
+  // Auth endpoints have their own dedicated rate limiters.
   router.use('/api/auth', createAuthRoutes({ env, logger }));
 
-  router.use('/api', createApiRateLimiter(env), (_req, _res, next) =>
+  // Organization-scoped endpoints share the global API limiter.
+  router.use('/api', createApiRateLimiter(env));
+  router.use('/api/organizations', createOrganizationRoutes({ env }));
+  router.use('/api/organizations', createMembershipRoutes({ env }));
+  router.use('/api', createInvitationRoutes({ env }));
+  router.use('/api', createAdminJoinRequestRoutes({ env }));
+  router.use('/api/technicians', createTechnicianRoutes({ env }));
+  router.use('/api/platform', createPlatformAdminRoutes({ env }));
+
+  router.use('/api', (_req, _res, next) =>
     next(new AppError(404, 'NOT_FOUND', 'Endpoint not found')),
   );
 

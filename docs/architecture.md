@@ -1,28 +1,126 @@
-# FixFlow Architecture (approved v3 summary)
+# FixFlow Architecture
+
+This is the long-term technical reference for FixFlow. It distinguishes two states:
+
+- **Implemented** — supported by the current backend source and tests (Phase 3 Batches 1–8), including mandatory Reporter organization selection.
+- **Planned** — future-phase work with no implemented endpoints, models or logic.
+
+Source and tests are authoritative for implemented behavior. Detailed decisions are in `docs/decisions.md`; endpoint contracts are in `docs/api.md`.
 
 ## System shape
 
-React SPA (Vercel) → Express REST API (Render) → MongoDB Atlas. Supabase Storage and an external email provider are reached only from the backend. Authentication uses JWT access tokens held in memory plus hashed rotating refresh tokens in httpOnly cookies.
+React SPA (Vercel) → Express REST API (Render) → MongoDB Atlas. Supabase Storage and an external email provider are planned integrations reached only from the backend. Authentication uses JWT access tokens held in memory plus hashed rotating refresh tokens in httpOnly cookies.
 
-## Non-negotiable principles
+## Implemented principles
 
-- Multi-tenancy is enforced server-side: identity from JWT, role from `memberships`, `organizationId` from the route, every query scoped by organization.
-- Controllers are thin; services own business logic; validation is Zod; errors are centralized.
-- Issues use optimistic concurrency with a `version` field and atomic conditional updates; stale writes return `409`.
-- Deletion is soft by default; permanent deletion is Owner/Admin only and cleans related records and files.
-- The email provider delivers messages only; FixFlow owns notification logic and templates.
-- OTP/email verification and password-reset are deferred stretch work, not part of the core.
+- Multi-tenancy is enforced server-side: identity from the JWT, the role from the caller's **active membership for the requested organization**, the organization ID from the route, and every query scoped by organization.
+- Controllers are thin; services own business logic; validation uses Zod; errors are centralized.
+- Every multi-document write runs in one MongoDB transaction via `withTransaction` (sequential session-bound writes).
+- Audit records are append-only at the application level; organization and platform audit records are in separate collections.
+- Mutations require an allowed Origin/Referer; CORS is exact-origin with credentials.
 
-## Phase 1
+## Identity, roles and capabilities
 
-Foundation only: env validation, database connection, structured logging, centralized errors, security headers, exact-origin CORS with credentials, Origin/Referer validation, rate limiting, `/health` and `/ready`, client scaffold, tests and CI skeleton.
+- `OWNER`, `ADMIN` and `REPORTER` are the **only** Membership roles. `TECHNICIAN` is a **registration path** represented by `TechnicianProfile`, not an organization role. `SUPER_ADMIN` is represented separately by `PlatformAdmin`.
+- The `User` model has **no** `organizationId` and no organization-role field; a user may hold several memberships with different roles in different organizations.
+- JWT access tokens remain minimal: `sub`, `ver`, `jti` (plus standard `iat`/`exp`). No role, organization or platform claim is embedded.
+- `GET /api/auth/me` derives capabilities from MongoDB at request time: active `PlatformAdmin` status, `TechnicianProfile` verification/availability, and the user's active memberships (`organizationId` + `role`).
 
-## Phase 2 — Authentication
+## Phase 1 — Foundation (implemented)
+
+Environment validation, database connection, structured logging, centralized errors, security headers, exact-origin CORS with credentials, Origin/Referer validation, rate limiting, `/health` and `/ready`, client scaffold, tests and CI skeleton.
+
+## Phase 2 — Authentication (implemented)
 
 JWT HS256 access tokens (15 min) are held in memory by the client. Refresh tokens are opaque, 48 random bytes, stored only as SHA-256 hashes, delivered in an httpOnly cookie scoped to `/api/auth`, and rotated with token families. Refresh rotation uses a lease, a preallocated successor ObjectId, a unique parent→successor index, and an AES-256-GCM encrypted delivery envelope created **before** the successor record so interrupted rotations can be recovered without storing plaintext tokens.
 
 Envelope `purgeAt` (TTL) is independent of authentication decisions; expiry, revocation and reuse are evaluated from application timestamps. Envelopes carry `familyId` so family revocation can delete them reliably even when a rotation races. Missing encryption keys produce a retryable 503; authentication-tag failures are treated as security failures and revoke the family. Fingerprint mismatches inside the race window are soft signals only. Authentication uses separate configurable rate limiters for register, login, refresh, logout and failed logins; failed logins are keyed by a hashed normalized email. Reconciliation is idempotent, validates envelopes before finalizing, and reruns on MongoDB reconnection.
 
-OTP, email verification and password reset remain deferred.
+Registration does **not** log a user in; only successful `login`/`refresh` issue tokens. OTP, email verification and password reset remain planned.
 
-Detailed decisions and defaults are in `docs/decisions.md`.
+## Phase 3 — Organization / RBAC foundation (implemented)
+
+### Platform Super Admin
+
+- Platform Super Admins live in a separate `PlatformAdmin` collection (one record per user, `ACTIVE` or `REVOKED`).
+- They are provisioned only through a **protected server-side CLI**: `npm run bootstrap:super-admin --workspace server` (`server/scripts/bootstrapSuperAdmin.js`), targeting an already registered user via `--email=` (or `SUPER_ADMIN_EMAIL`). There is **no** public Super Admin registration, bootstrap or grant endpoint.
+- Grant/revoke exist only as service functions; no HTTP route grants or revokes platform privileges. Every `/api/platform/**` route requires bearer authentication plus an `ACTIVE` `PlatformAdmin` record (`requirePlatformAdmin`).
+- Platform actions are recorded in `PlatformAuditLog` (grant, revoke, technician verify/suspend/reverify, account suspension).
+
+### Organization membership
+
+- Canonical membership roles are exactly `OWNER`, `ADMIN`, `REPORTER`; the status values are `ACTIVE` and `REMOVED`. Removal is soft and a rejoin or invitation acceptance may reactivate a `REMOVED` membership.
+- Unique indexes enforce one membership per user/organization and at most one active `OWNER` per organization.
+- Role changes and removal are OWNER/ADMIN-only. Owners cannot be demoted or removed through ordinary endpoints, and the last active Owner cannot be removed. Admins may only assign `REPORTER` and cannot modify another Admin. Ownership transfer is Owner-only, serialized with a short-lived lock, and the previous Owner becomes Admin.
+
+### Global technicians
+
+- `TechnicianProfile` is a separate collection, one profile per user; a technician does **not** need an organization membership.
+- Verification lifecycle: `PENDING_VERIFICATION` → `VERIFIED` or `SUSPENDED`; a `SUSPENDED` profile may request reverification back to `PENDING_VERIFICATION`. Availability is `AVAILABLE` or `UNAVAILABLE`.
+- Only active Platform Super Admins can verify or suspend technicians, through `/api/platform` endpoints; those actions are written to `PlatformAuditLog`.
+- The organization-facing directory (`GET /api/technicians`) lists only profiles that are `VERIFIED` **and** `AVAILABLE`. Issue-level technician visibility is a separate, planned decision.
+
+### Registration
+
+`POST /api/auth/register` is a discriminated union on `onboardingPath` with four paths (default `REPORTER` when omitted):
+
+- **OWNER** — creates User, Organization and OWNER Membership transactionally; optionally returns a generated join code when the organization requires one.
+- **ADMIN** — creates a pending `AdminJoinRequest` for the target organization; no membership until an Owner approves it.
+- **REPORTER** — `organizationId` is mandatory; the organization must exist, be ACTIVE and permit joining under its `directJoiningEnabled` / `requireJoinCode` settings (a valid join code is required when configured). User and REPORTER Membership are created transactionally through the existing joining service; no organization-free Reporter account is created.
+- **TECHNICIAN** — creates a pending `TechnicianProfile` (`PENDING_VERIFICATION`).
+
+Registration returns `{ user, onboarding }` and never issues tokens or logs the user in.
+
+### Organization discovery and joining
+
+- Visibility is `PUBLIC` or `PRIVATE`. `GET /api/organizations/discover` returns only `ACTIVE` + `PUBLIC` organizations; **PRIVATE organizations are excluded from public discovery** and can be joined only by invitation or an explicitly shared valid join code.
+- Joining settings are `directJoiningEnabled`, `requireJoinCode` and a hashed `joinCodeHash` (SHA-256 of the normalized code, `select: false`), plus `joinCodeRotatedAt`. `requireJoinCode` requires direct joining, and a PRIVATE organization cannot allow code-free direct joining.
+- Direct joining creates a REPORTER membership and requires a valid join code when one is configured; PRIVATE direct joining always requires a code. Invalid, archived, joining-disabled or bad/missing-code cases fail safely with `JOIN_NOT_ALLOWED` / `JOIN_CODE_INVALID` / `ORGANIZATION_ARCHIVED`.
+- Only an **Owner** can change joining settings or rotate the join code (`PATCH .../joining`, `POST .../join-code/rotate`). Join-code hashes never appear in API responses; the raw code is returned once at creation/rotation.
+
+### Admin join requests
+
+Statuses: `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`. Requests are created during ADMIN registration or via `POST .../admin-requests`. Only an Owner may list, approve or reject them; the requester may cancel their own pending request, and self-approval/rejection is forbidden. Approval transactionally creates or upgrades the target to an ADMIN membership. All transitions write organization `AuditLog` records.
+
+### Invitations
+
+- Creation, listing and revocation are **Owner-only**. Only `ADMIN` and `REPORTER` are invitational roles; `OWNER` and `TECHNICIAN` cannot be invited.
+- Only a `tokenHash` is stored; expiry is seven days. Accept/reject requires an authenticated user whose email matches the invitation, before a conditional claim that makes acceptance concurrency-safe. A `REMOVED` membership is reactivated rather than duplicated. Stale PENDING invitations are expired before duplicate checks, and `tokenHash` is never returned. The raw token is returned once only outside production; production email delivery is planned, not implemented.
+
+### Audit
+
+`AuditLog` (organization-scoped, mandatory `organizationId` and `actorId`) and `PlatformAuditLog` (platform-scoped, nullable actor) are separate collections with separate action/target enums. Both are application-level append-only: Mongoose hooks block updates/deletes, there is no `updatedAt`, and records are written only through the audit services.
+
+### Indexes and readiness
+
+Critical indexes are declared on the models and verified by `server/src/config/indexes.js`, which reads existing definitions first, refuses to drop or replace conflicting indexes, and throws visibly on a missing or misconfigured critical index. `GET /health` is process liveness; `GET /ready` returns 503 until MongoDB is connected **and** critical indexes are verified. Disconnect closes the gate immediately; reconnect requires fresh verification. A readiness middleware blocks all `/api` traffic with a safe `NOT_READY` response while closed.
+
+### Request authorization flow
+
+Organization-scoped requests run `authenticate → organizationContext → requireRoles`. `organizationContext` validates the organization ID, loads the organization, verifies the caller's active membership from MongoDB, derives the role solely from that membership, and rejects invalid IDs, missing organizations, archived organizations and missing memberships. `requireRoles` uses only the attached membership role and uppercase role constants; client-supplied IDs and roles are never accepted as authorization proof. Platform-scoped requests run `authenticate → requirePlatformAdmin`. Unauthenticated requests receive 401; authenticated callers lacking the required membership role or active PlatformAdmin status receive 403.
+
+## Model inventory (verified against `server/src/models`)
+
+All 11 models use Mongoose's default pluralized collection names (no explicit collection argument).
+
+| Model                  | Responsibility                                          | Key relationships / details                                                                                                                |
+| ---------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `User`                 | Account identity, credentials, status and token version | No `organizationId`/role; `passwordHash` is `select: false`; many memberships and at most one PlatformAdmin                                |
+| `Membership`           | Org-scoped role assignment                              | `organizationId` → Organization, `userId` → User; role `OWNER`/`ADMIN`/`REPORTER`; status `ACTIVE`/`REMOVED`                               |
+| `Organization`         | Tenant record                                           | `createdBy` → User; `slug`, `type`, `visibility`, `joining` (hashed code), `status`; internal transfer-lock fields                         |
+| `PlatformAdmin`        | Platform Super Admin grant                              | `userId` → User (unique); `ACTIVE`/`REVOKED`, `grantedBy`/`revokedBy`; source of platform authorization                                    |
+| `PlatformAuditLog`     | Platform-scoped append-only audit                       | Nullable `actorId`; `platform_admin.*`, `technician.*`, `account.suspended`; no `updatedAt`                                                |
+| `AuditLog`             | Organization-scoped append-only audit                   | `organizationId` + `actorId`; `organization.*`, `membership.*`, `ownership.transferred`, `invitation.*`, `admin_request.*`; no `updatedAt` |
+| `Invitation`           | Email invitation to join an organization                | `organizationId`, `invitedBy`, `invitedEmail`, `intendedRole` `ADMIN`/`REPORTER`, `tokenHash`, 7-day `expiresAt`                           |
+| `AdminJoinRequest`     | ADMIN onboarding request awaiting Owner review          | `organizationId`, `userId`; `PENDING`/`APPROVED`/`REJECTED`/`CANCELLED`; review fields                                                     |
+| `TechnicianProfile`    | Global technician profile (no membership required)      | Unique `userId` → User; `verificationStatus`, `availability`, specializations, service areas, verifier fields                              |
+| `RefreshToken`         | Hashed opaque refresh token and family/rotation state   | `userId`, `tokenHash`, `familyId`, `parentId`, `replacedBy`, lease fields, `purgeAt` TTL                                                   |
+| `RefreshTokenDelivery` | AES-256-GCM envelope for crash-recoverable rotation     | `parentId`/`successorId` → RefreshToken, `familyId`, key/iv/authTag/ciphertext, `purgeAt` TTL                                              |
+
+## Test infrastructure
+
+Integration tests use `MongoMemoryReplSet` from `mongodb-memory-server` (v12) via `server/tests/helpers/testDb.js`: a **one-node replica set with the WiredTiger storage engine** (MongoDB 8.0.4), not a standalone mongod. A static `os` runtime adapter keeps the MongoDB client-metadata handshake valid under Jest. Because it is a replica set, real multi-document transactions are supported: `tests/integration/transaction.test.js` verifies commit and rollback, and the Phase 3 suites exercise registration, organizations, discovery/join, membership, admin join requests, invitations, technicians, platform admins, audit and JWT/`/me` behavior against it. `npm run verify:transactions --workspace server` independently verifies that the configured `MONGODB_URI` supports commit and rollback.
+
+## Planned — not implemented
+
+The following are future phases and have no implemented endpoints, models or logic: Issue Management and WorkAssignment (issues, status transitions, reassignment, reopen/delete/restore, upvotes, resolution notes), issue-level technician visibility, comments, notifications, attachments, analytics, and an email provider/outbox processor. OTP generation/verification, email verification during registration and forgot/reset-password flows are also planned. Their approved defaults are recorded in `docs/decisions.md` under **Planned decisions**.

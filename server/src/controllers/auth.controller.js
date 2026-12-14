@@ -17,8 +17,8 @@ function createAuthController({ env, logger }) {
 
   return {
     async register(req, res) {
-      const user = await authService.register(req.parsed.body);
-      return res.status(201).json({ success: true, data: { user } });
+      const result = await authService.register(req.parsed.body, req.id);
+      return res.status(201).json({ success: true, data: result });
     },
 
     async login(req, res) {
@@ -66,8 +66,8 @@ function createAuthController({ env, logger }) {
     },
 
     async me(req, res) {
-      const user = await authService.getCurrentUser(req.user.id);
-      return res.status(200).json({ success: true, data: { user } });
+      const result = await authService.getCurrentUser(req.user.id);
+      return res.status(200).json({ success: true, data: result });
     },
   };
 }

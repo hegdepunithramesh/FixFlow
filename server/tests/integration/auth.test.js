@@ -26,7 +26,7 @@ describe('authentication endpoints', () => {
   beforeAll(async () => {
     database = await startTestDb();
     await Promise.all([User.init(), RefreshToken.init(), Delivery.init()]);
-  }, 60000);
+  }, 120000);
 
   afterAll(async () => {
     await database.stop();
@@ -431,7 +431,21 @@ describe('authentication endpoints', () => {
 
   it('enforces Origin/Referer validation on auth mutations', async () => {
     const email = uniqueEmail();
-    const body = { name: 'Test User', email, password: 'Password123!' };
+    const body = {
+      onboardingPath: 'OWNER',
+      name: 'Test User',
+      email,
+      phone: '+14155550100',
+      password: 'Password123!',
+      organization: {
+        name: 'Test Organization',
+        type: 'other',
+        address: '1 Test Street',
+        city: 'Testville',
+        state: 'TS',
+        pinCode: '12345',
+      },
+    };
 
     const badOrigin = await request(app)
       .post('/api/auth/register')

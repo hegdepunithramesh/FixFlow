@@ -1,7 +1,7 @@
 const express = require('express');
 const { getDatabaseState } = require('../config/database');
 
-function createHealthRoutes({ getDatabaseState: readState = getDatabaseState } = {}) {
+function createHealthRoutes({ getDatabaseState: readState = getDatabaseState, readiness } = {}) {
   const router = express.Router();
 
   router.get('/health', (_req, res) => {
@@ -9,7 +9,9 @@ function createHealthRoutes({ getDatabaseState: readState = getDatabaseState } =
   });
 
   router.get('/ready', (_req, res) => {
-    if (readState() === 1) {
+    const ready = readiness ? readiness.isReady() : readState() === 1;
+
+    if (ready) {
       return res
         .status(200)
         .json({ success: true, data: { status: 'ready', database: 'connected' } });
