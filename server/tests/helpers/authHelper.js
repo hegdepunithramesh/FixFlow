@@ -17,9 +17,19 @@ function uniqueEmail() {
 
 async function register(app, overrides = {}) {
   const body = {
+    onboardingPath: 'OWNER',
     name: 'Test User',
     email: uniqueEmail(),
+    phone: '+14155550100',
     password: 'Password123!',
+    organization: {
+      name: 'Test Organization',
+      type: 'other',
+      address: '1 Test Street',
+      city: 'Testville',
+      state: 'TS',
+      pinCode: '12345',
+    },
     ...overrides,
   };
   const response = await request(app)

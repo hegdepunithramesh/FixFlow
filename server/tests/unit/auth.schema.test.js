@@ -3,6 +3,8 @@ const { registerSchema, loginSchema } = require('../../src/validations/auth.sche
 describe('auth schemas', () => {
   it('normalizes email to lowercase on registration', () => {
     const parsed = registerSchema.parse({
+      onboardingPath: 'REPORTER',
+      organizationId: '507f1f77bcf86cd799439011',
       name: ' Test User ',
       email: ' USER@Example.COM ',
       password: 'Password123!',
@@ -15,6 +17,8 @@ describe('auth schemas', () => {
   it('rejects unknown fields', () => {
     expect(() =>
       registerSchema.parse({
+        onboardingPath: 'REPORTER',
+        organizationId: '507f1f77bcf86cd799439011',
         name: 'Test User',
         email: 'user@example.com',
         password: 'Password123!',
@@ -25,13 +29,39 @@ describe('auth schemas', () => {
 
   it('rejects invalid emails and short passwords', () => {
     expect(() =>
-      registerSchema.parse({ name: 'Test User', email: 'bad', password: 'Password123!' }),
+      registerSchema.parse({
+        onboardingPath: 'REPORTER',
+        organizationId: '507f1f77bcf86cd799439011',
+        name: 'Test User',
+        email: 'bad',
+        password: 'Password123!',
+      }),
+    ).toThrow();
+    expect(() =>
+      registerSchema.parse({
+        onboardingPath: 'REPORTER',
+        organizationId: '507f1f77bcf86cd799439011',
+        name: 'Test User',
+        email: 'user@example.com',
+        password: 'short',
+      }),
+    ).toThrow();
+  });
+
+  it('requires an organizationId for REPORTER registration', () => {
+    expect(() =>
+      registerSchema.parse({
+        onboardingPath: 'REPORTER',
+        name: 'Test User',
+        email: 'user@example.com',
+        password: 'Password123!',
+      }),
     ).toThrow();
     expect(() =>
       registerSchema.parse({
         name: 'Test User',
         email: 'user@example.com',
-        password: 'short',
+        password: 'Password123!',
       }),
     ).toThrow();
   });

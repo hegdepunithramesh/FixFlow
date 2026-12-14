@@ -5,7 +5,7 @@ const { createRequestContext } = require('./middleware/requestContext');
 const { createRoutes } = require('./routes');
 const { createNotFoundHandler, createErrorHandler } = require('./middleware/errorHandler');
 
-function createApp({ env, logger, getDatabaseState } = {}) {
+function createApp({ env, logger, getDatabaseState, readiness } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -14,7 +14,7 @@ function createApp({ env, logger, getDatabaseState } = {}) {
   app.use(createSecurityMiddleware());
   app.use(createCorsMiddleware(env));
   app.use(express.json({ limit: '1mb' }));
-  app.use(createRoutes({ env, logger, getDatabaseState }));
+  app.use(createRoutes({ env, logger, getDatabaseState, readiness }));
   app.use(createNotFoundHandler());
   app.use(createErrorHandler(logger));
 

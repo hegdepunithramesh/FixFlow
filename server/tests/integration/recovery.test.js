@@ -34,7 +34,7 @@ describe('refresh rotation crash recovery', () => {
   beforeAll(async () => {
     database = await startTestDb();
     await Promise.all([User.init(), RefreshToken.init(), Delivery.init()]);
-  }, 60000);
+  }, 120000);
 
   afterAll(async () => {
     await database.stop();

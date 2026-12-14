@@ -9,7 +9,7 @@ function validate(schemas = {}) {
       parsed[key] = result.data;
     }
 
-    req.parsed = parsed;
+    req.parsed = { ...(req.parsed || {}), ...parsed };
     return next();
   };
 }

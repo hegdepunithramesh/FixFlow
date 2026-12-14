@@ -57,6 +57,10 @@ function createFailedLoginRateLimiter(env) {
   });
 }
 
+function createJoinCodeRateLimiter(env) {
+  return createLimiter(env, env.LOGIN_RATE_LIMIT_MAX);
+}
+
 module.exports = {
   createApiRateLimiter,
   createRegisterRateLimiter,
@@ -64,5 +68,6 @@ module.exports = {
   createRefreshRateLimiter,
   createLogoutRateLimiter,
   createFailedLoginRateLimiter,
+  createJoinCodeRateLimiter,
   accountKeyGenerator,
 };
