@@ -13,6 +13,9 @@ import TechnicianDirectoryPage from '../pages/TechnicianDirectoryPage';
 import InvitationPage from '../pages/InvitationPage';
 import PlatformAdminPage from '../pages/PlatformAdminPage';
 import PlatformAdminRoute from './PlatformAdminRoute';
+import IssuesPage from '../pages/IssuesPage';
+import IssueDetailPage from '../pages/IssueDetailPage';
+import TechnicianIssuesPage from '../pages/TechnicianIssuesPage';
 import NotFoundPage from '../pages/NotFoundPage';
 
 export default function AppRoutes() {
@@ -36,7 +39,13 @@ export default function AppRoutes() {
           path="/organizations/:organizationId/settings"
           element={<OrganizationSettingsPage />}
         />
+        <Route path="/organizations/:organizationId/issues" element={<IssuesPage />} />
+        <Route
+          path="/organizations/:organizationId/issues/:issueId"
+          element={<IssueDetailPage />}
+        />
         <Route path="/technician/profile" element={<TechnicianProfilePage />} />
+        <Route path="/technician/issues" element={<TechnicianIssuesPage />} />
         <Route path="/technicians" element={<TechnicianDirectoryPage />} />
         <Route path="/invitations/accept" element={<InvitationPage />} />
         <Route

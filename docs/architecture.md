@@ -2,7 +2,7 @@
 
 This is the long-term technical reference for FixFlow. It distinguishes two states:
 
-- **Implemented** — supported by the current backend source and tests (Phase 3 Batches 1–8), including mandatory Reporter organization selection.
+- **Implemented** — supported by the current backend source and tests (Phase 3 Batches 1–10 plus Phase 4 Batch 4.1), including mandatory Reporter organization selection and core Issue Management.
 - **Planned** — future-phase work with no implemented endpoints, models or logic.
 
 Source and tests are authoritative for implemented behavior. Detailed decisions are in `docs/decisions.md`; endpoint contracts are in `docs/api.md`.
@@ -101,7 +101,7 @@ Organization-scoped requests run `authenticate → organizationContext → requi
 
 ## Model inventory (verified against `server/src/models`)
 
-All 11 models use Mongoose's default pluralized collection names (no explicit collection argument).
+All 12 models use Mongoose's default pluralized collection names (no explicit collection argument).
 
 | Model                  | Responsibility                                          | Key relationships / details                                                                                                                |
 | ---------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -116,6 +116,36 @@ All 11 models use Mongoose's default pluralized collection names (no explicit co
 | `TechnicianProfile`    | Global technician profile (no membership required)      | Unique `userId` → User; `verificationStatus`, `availability`, specializations, service areas, verifier fields                              |
 | `RefreshToken`         | Hashed opaque refresh token and family/rotation state   | `userId`, `tokenHash`, `familyId`, `parentId`, `replacedBy`, lease fields, `purgeAt` TTL                                                   |
 | `RefreshTokenDelivery` | AES-256-GCM envelope for crash-recoverable rotation     | `parentId`/`successorId` → RefreshToken, `familyId`, key/iv/authTag/ciphertext, `purgeAt` TTL                                              |
+| `Issue`                | Organization-scoped issue record                        | `organizationId` → Organization, `reporterId` → User, `assignedTechnicianId` → TechnicianProfile; unique org-scoped `issueNumber`          |
+
+## Phase 4 — Core Issue Management (implemented)
+
+### Issue model
+
+`Issue` is organization-scoped: every document carries `organizationId`, `issueNumber`, `title`, `description`, `category`, `priority`, `status`, `reporterId`, `assignedTechnicianId` (a `TechnicianProfile` reference), optional `dueDate` and `location`, `resolvedAt`, `closedAt`, and internal `statusHistory` / `assignmentHistory` arrays for a future Phase 5 activity timeline. No organization role is duplicated on the issue.
+
+Controlled enums: categories `ELECTRICAL`, `PLUMBING`, `NETWORK`, `MAINTENANCE`, `CLEANING`, `SECURITY`, `OTHER`; priorities `LOW`, `MEDIUM`, `HIGH`, `URGENT`; statuses `OPEN`, `ACKNOWLEDGED`, `IN_PROGRESS`, `ON_HOLD`, `RESOLVED`, `CLOSED`. `issueNumber` is unique per organization (`{ organizationId, issueNumber }` unique index); supporting indexes cover organization + status, reporter, assigned technician, category and priority. All list queries are paginated.
+
+### Permissions
+
+Derivation is entirely server-side from the active membership and assignment, never from client input:
+
+- `OWNER` / `ADMIN` — view all organization issues, update details, change priority/category, assign/reassign technicians and perform valid status transitions.
+- `REPORTER` — create issues and view only issues they reported; cannot update, assign or change status.
+- `TECHNICIAN` — has no organization membership; accesses issue information only through issues assigned to their global profile via `/api/technician/issues`. An assigned technician sees only assigned issues, never unrelated organization issues.
+- `SUPER_ADMIN` — gains no automatic access to organization issues; the normal membership rules still apply.
+
+Issue routes reuse `authenticate → organizationContext → requireRoles`; technician routes use `authenticate → requireTechnicianProfile`.
+
+### Assignment and lifecycle
+
+Assignment and reassignment are Owner/Admin-only. At assignment time the backend verifies that the `TechnicianProfile` exists, is `VERIFIED` and is `AVAILABLE`; otherwise the request fails with `TECHNICIAN_NOT_ELIGIBLE`. A `VERIFIED` profile alone never grants organization access. Each assignment writes an internal `assignmentHistory` entry (actor, previous technician, action, timestamp) for later Phase 5 exposure.
+
+Status transitions are validated on the backend: `OPEN → ACKNOWLEDGED → IN_PROGRESS → ON_HOLD → IN_PROGRESS → RESOLVED → CLOSED`. Reopen is `RESOLVED → IN_PROGRESS` and `CLOSED → IN_PROGRESS`, Owner/Admin-only, with an optional reason; assignee is retained. Invalid transitions return `INVALID_STATUS_TRANSITION`. `resolvedAt` is set on `RESOLVED` and cleared on reopen; `closedAt` is set on `CLOSED` and cleared on reopen. Every change is recorded in `statusHistory`.
+
+An assigned technician may also mark their own `IN_PROGRESS` issue `RESOLVED` through `/api/technician/issues/:issueId/status`; no other technician transition or issue access is permitted.
+
+The frontend provides an issue list with search (issue number/title), status/priority/category/assignment filters, URL-persisted filter state, clear-filters and pagination; a create form; and a detail page with full issue information, permission-based assignment, category/priority editing and status actions. Reassignment and closing require confirmation. The technician assigned-issues view supports the resolve transition with confirmation.
 
 ## Test infrastructure
 
@@ -123,4 +153,4 @@ Integration tests use `MongoMemoryReplSet` from `mongodb-memory-server` (v12) vi
 
 ## Planned — not implemented
 
-The following are future phases and have no implemented endpoints, models or logic: Issue Management and WorkAssignment (issues, status transitions, reassignment, reopen/delete/restore, upvotes, resolution notes), issue-level technician visibility, comments, notifications, attachments, analytics, and an email provider/outbox processor. OTP generation/verification, email verification during registration and forgot/reset-password flows are also planned. Their approved defaults are recorded in `docs/decisions.md` under **Planned decisions**.
+Core Issue Management (creation, organization-scoped access, assignment, status transitions and the essential UI) is implemented in Phase 4 Batch 4.1. Still planned with no implemented endpoints, models or logic: issue delete/restore and recycle bin, upvotes, mandatory resolution notes, technician creation of issues and visibility of unassigned issues, WorkAssignment, the Phase 5 activity timeline UI, comments, notifications, attachments, analytics, and an email provider/outbox processor. OTP generation/verification, email verification during registration and forgot/reset-password flows are also planned. Their approved defaults are recorded in `docs/decisions.md` under **Planned decisions**.

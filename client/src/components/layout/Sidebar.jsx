@@ -41,9 +41,14 @@ export default function Sidebar() {
           Technician directory
         </NavLink>
         {capabilities?.technicianProfile && (
-          <NavLink to="/technician/profile" className={linkClass}>
-            Technician profile
-          </NavLink>
+          <>
+            <NavLink to="/technician/profile" className={linkClass}>
+              Technician profile
+            </NavLink>
+            <NavLink to="/technician/issues" className={linkClass}>
+              My assigned issues
+            </NavLink>
+          </>
         )}
         {capabilities?.isPlatformAdmin && (
           <NavLink to="/platform" className={linkClass}>
@@ -54,6 +59,9 @@ export default function Sidebar() {
           <>
             <NavLink to={`/organizations/${selectedId}`} className={linkClass} end>
               Details
+            </NavLink>
+            <NavLink to={`/organizations/${selectedId}/issues`} className={linkClass}>
+              Issues
             </NavLink>
             <NavLink to={`/organizations/${selectedId}/members`} className={linkClass}>
               Members

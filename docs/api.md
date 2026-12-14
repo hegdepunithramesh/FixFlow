@@ -6,7 +6,7 @@ JSON request bodies and JSON responses are used where appropriate; endpoints ret
 { "success": false, "error": { "code": "CODE", "message": "Message" } }
 ```
 
-Successful JSON responses use `{ "success": true, "data": { ... } }`. Common codes: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `BAD_REQUEST`, `NOT_READY`, `RATE_LIMITED`, `ACCOUNT_DISABLED`, `ORGANIZATION_ARCHIVED`, `LAST_OWNER`, `INVITATION_INVALID`, `JOIN_CODE_INVALID`, `JOIN_NOT_ALLOWED`, `SERVICE_UNAVAILABLE`, `INTERNAL`.
+Successful JSON responses use `{ "success": true, "data": { ... } }`. Common codes: `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `BAD_REQUEST`, `NOT_READY`, `RATE_LIMITED`, `ACCOUNT_DISABLED`, `ORGANIZATION_ARCHIVED`, `LAST_OWNER`, `INVITATION_INVALID`, `JOIN_CODE_INVALID`, `JOIN_NOT_ALLOWED`, `INVALID_STATUS_TRANSITION`, `TECHNICIAN_NOT_ELIGIBLE`, `SERVICE_UNAVAILABLE`, `INTERNAL`.
 
 ## Cross-cutting rules
 
@@ -126,6 +126,35 @@ All routes below require Bearer authentication **and** an active `PlatformAdmin`
 | GET    | `/api/platform/audit-logs`                        | Active Platform Super Admin | `page, limit`                                                      |
 
 Platform actions are recorded in `PlatformAuditLog`, separate from the organization `AuditLog` (`GET /api/organizations/:organizationId/audit-logs`). Both are append-only.
+
+## Issues (organization members)
+
+All routes below require an ACTIVE membership for `:organizationId`; roles are resolved from that membership by the backend.
+
+| Method | URL                                                         | Auth                 | Body / query                                                                         |
+| ------ | ----------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------ |
+| POST   | `/api/organizations/:organizationId/issues`                 | OWNER/ADMIN/REPORTER | `{ title, description, category, priority?, dueDate?, location? }`                   |
+| GET    | `/api/organizations/:organizationId/issues`                 | OWNER/ADMIN/REPORTER | `page, limit, q?, status?, category?, priority?, assignedTechnicianId?, unassigned?` |
+| GET    | `/api/organizations/:organizationId/issues/:issueId`        | OWNER/ADMIN/REPORTER | —                                                                                    |
+| PATCH  | `/api/organizations/:organizationId/issues/:issueId`        | OWNER/ADMIN          | `{ title?, description?, category?, priority?, dueDate?, location? }`                |
+| POST   | `/api/organizations/:organizationId/issues/:issueId/assign` | OWNER/ADMIN          | `{ technicianId }` (global TechnicianProfile id)                                     |
+| PATCH  | `/api/organizations/:organizationId/issues/:issueId/status` | OWNER/ADMIN          | `{ status, reason? }`                                                                |
+
+`category` is one of `ELECTRICAL`, `PLUMBING`, `NETWORK`, `MAINTENANCE`, `CLEANING`, `SECURITY`, `OTHER`; `priority` is `LOW`, `MEDIUM`, `HIGH`, `URGENT`; `status` is `OPEN`, `ACKNOWLEDGED`, `IN_PROGRESS`, `ON_HOLD`, `RESOLVED`, `CLOSED`. `q` searches issue number (with or without `#`) and title; `assignedTechnicianId` filters by profile id and `unassigned=true|false` filters unassigned/assigned issues. Invalid pagination or filter values return `400 VALIDATION_ERROR`. Reporters can create issues and see only their own; cross-organization issue access returns 404. `PATCH` cannot change reporter, organization, status or assignment.
+
+Assignment requires the referenced profile to be `VERIFIED` and `AVAILABLE` at operation time (`409 TECHNICIAN_NOT_ELIGIBLE`); a profile alone never grants organization access. Valid transitions are `OPEN → ACKNOWLEDGED → IN_PROGRESS → ON_HOLD → IN_PROGRESS → RESOLVED → CLOSED`, with reopen via `RESOLVED/CLOSED → IN_PROGRESS` (Owner/Admin only). Invalid transitions return `409 INVALID_STATUS_TRANSITION`. `resolvedAt` and `closedAt` are set and cleared consistently; status and assignment changes are stored internally for a future activity timeline.
+
+## Issues (assigned technicians)
+
+These routes require authentication plus a `TechnicianProfile`; they return only issues assigned to that profile. A technician cannot use the organization-scoped routes above without a membership.
+
+| Method | URL                                      | Auth                     | Body / query             |
+| ------ | ---------------------------------------- | ------------------------ | ------------------------ |
+| GET    | `/api/technician/issues`                 | Authenticated technician | `page, limit, status?`   |
+| GET    | `/api/technician/issues/:issueId`        | Authenticated technician | —                        |
+| PATCH  | `/api/technician/issues/:issueId/status` | Authenticated technician | `{ status: 'RESOLVED' }` |
+
+An assigned technician may mark only their own `IN_PROGRESS` issue `RESOLVED`; other transitions return `409 INVALID_STATUS_TRANSITION` and arbitrary status values return `400`. Unassigned or unrelated issues return 404. A Platform Super Admin gains no automatic issue access.
 
 ## Transaction verification
 
