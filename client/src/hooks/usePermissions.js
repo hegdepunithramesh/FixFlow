@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useOrganization } from '../context/OrganizationContext';
 
 // UI hints only. The backend remains authoritative for every permission.
@@ -14,10 +15,26 @@ const PERMISSIONS = {
   reviewAdminRequests: ['OWNER'],
   transferOwnership: ['OWNER'],
   viewAuditLogs: ['OWNER'],
+  createIssue: ['OWNER', 'ADMIN', 'REPORTER'],
+  manageIssues: ['OWNER', 'ADMIN'],
+  viewAllIssues: ['OWNER', 'ADMIN'],
 };
 
-export function usePermissions() {
-  const { role } = useOrganization();
+export function usePermissions(organizationId) {
+  const { role: contextRole } = useOrganization();
+  const { capabilities } = useAuth();
+
+  // Capabilities are derived from MongoDB by /api/auth/me and are scoped per
+  // organization, so they are the correct source for organization pages.
+  const role = useMemo(() => {
+    if (organizationId && capabilities?.memberships) {
+      const membership = capabilities.memberships.find(
+        (item) => String(item.organizationId) === String(organizationId),
+      );
+      if (membership) return membership.role;
+    }
+    return contextRole;
+  }, [contextRole, capabilities, organizationId]);
 
   return useMemo(() => {
     const can = (permission) => Boolean(role && (PERMISSIONS[permission] || []).includes(role));

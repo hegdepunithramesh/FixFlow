@@ -11,6 +11,7 @@ const PlatformAdmin = require('../models/platformAdmin.model');
 const PlatformAuditLog = require('../models/platformAuditLog.model');
 const TechnicianProfile = require('../models/technicianProfile.model');
 const AdminJoinRequest = require('../models/adminJoinRequest.model');
+const Issue = require('../models/issue.model');
 
 const CRITICAL_INDEX_SPECS = Object.freeze([
   {
@@ -129,6 +130,17 @@ const CRITICAL_INDEX_SPECS = Object.freeze([
       },
       { keys: { organizationId: 1, status: 1, createdAt: -1 }, options: {} },
       { keys: { userId: 1, status: 1 }, options: {} },
+    ],
+  },
+  {
+    model: Issue,
+    specs: [
+      { keys: { organizationId: 1, issueNumber: 1 }, options: { unique: true } },
+      { keys: { organizationId: 1, status: 1, createdAt: -1 }, options: {} },
+      { keys: { organizationId: 1, reporterId: 1, createdAt: -1 }, options: {} },
+      { keys: { organizationId: 1, assignedTechnicianId: 1 }, options: {} },
+      { keys: { organizationId: 1, category: 1 }, options: {} },
+      { keys: { organizationId: 1, priority: 1 }, options: {} },
     ],
   },
 ]);

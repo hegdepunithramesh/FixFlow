@@ -8,6 +8,8 @@ const { createInvitationRoutes } = require('./invitation.routes');
 const { createAdminJoinRequestRoutes } = require('./adminJoinRequest.routes');
 const { createTechnicianRoutes } = require('./technician.routes');
 const { createPlatformAdminRoutes } = require('./platformAdmin.routes');
+const { createIssueRoutes } = require('./issue.routes');
+const { createTechnicianIssueRoutes } = require('./technicianIssue.routes');
 const { createOriginCheck } = require('../middleware/originCheck');
 const { createReadinessGate } = require('../middleware/readinessGate');
 const { createApiRateLimiter } = require('../middleware/rateLimit');
@@ -32,6 +34,8 @@ function createRoutes({ env, logger, getDatabaseState, readiness } = {}) {
   router.use('/api', createAdminJoinRequestRoutes({ env }));
   router.use('/api/technicians', createTechnicianRoutes({ env }));
   router.use('/api/platform', createPlatformAdminRoutes({ env }));
+  router.use('/api/organizations', createIssueRoutes({ env }));
+  router.use('/api/technician', createTechnicianIssueRoutes({ env }));
 
   router.use('/api', (_req, _res, next) =>
     next(new AppError(404, 'NOT_FOUND', 'Endpoint not found')),

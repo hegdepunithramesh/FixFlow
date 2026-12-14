@@ -2,20 +2,37 @@ const ROLES = Object.freeze(['OWNER', 'ADMIN', 'REPORTER']);
 
 const ONBOARDING_PATHS = Object.freeze(['OWNER', 'ADMIN', 'REPORTER', 'TECHNICIAN']);
 
-const ISSUE_STATUSES = Object.freeze(['open', 'assigned', 'in_progress', 'resolved']);
-
-const PRIORITIES = Object.freeze(['low', 'medium', 'high', 'urgent']);
-
-const CATEGORIES = Object.freeze([
-  'plumbing',
-  'electrical',
-  'hvac',
-  'structural',
-  'security',
-  'cleanliness',
-  'internet',
-  'other',
+const ISSUE_STATUSES = Object.freeze([
+  'OPEN',
+  'ACKNOWLEDGED',
+  'IN_PROGRESS',
+  'ON_HOLD',
+  'RESOLVED',
+  'CLOSED',
 ]);
+
+const ISSUE_PRIORITIES = Object.freeze(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
+
+const ISSUE_CATEGORIES = Object.freeze([
+  'ELECTRICAL',
+  'PLUMBING',
+  'NETWORK',
+  'MAINTENANCE',
+  'CLEANING',
+  'SECURITY',
+  'OTHER',
+]);
+
+// Backend-enforced status matrix. Reopen (RESOLVED/CLOSED -> IN_PROGRESS) is
+// Owner/Admin only for Batch 4.1.
+const ISSUE_TRANSITIONS = Object.freeze({
+  OPEN: Object.freeze(['ACKNOWLEDGED']),
+  ACKNOWLEDGED: Object.freeze(['IN_PROGRESS']),
+  IN_PROGRESS: Object.freeze(['ON_HOLD', 'RESOLVED']),
+  ON_HOLD: Object.freeze(['IN_PROGRESS']),
+  RESOLVED: Object.freeze(['CLOSED', 'IN_PROGRESS']),
+  CLOSED: Object.freeze(['IN_PROGRESS']),
+});
 
 const ACCOUNT_STATUSES = Object.freeze(['active', 'suspended']);
 
@@ -122,6 +139,8 @@ const ERROR_CODES = Object.freeze([
   'INVITATION_INVALID',
   'JOIN_CODE_INVALID',
   'JOIN_NOT_ALLOWED',
+  'INVALID_STATUS_TRANSITION',
+  'TECHNICIAN_NOT_ELIGIBLE',
   'INTERNAL',
 ]);
 
@@ -129,8 +148,9 @@ module.exports = {
   ROLES,
   ONBOARDING_PATHS,
   ISSUE_STATUSES,
-  PRIORITIES,
-  CATEGORIES,
+  ISSUE_PRIORITIES,
+  ISSUE_CATEGORIES,
+  ISSUE_TRANSITIONS,
   ACCOUNT_STATUSES,
   ORGANIZATION_STATUSES,
   ORGANIZATION_TYPES,

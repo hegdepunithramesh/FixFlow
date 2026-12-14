@@ -40,6 +40,10 @@ export function friendlyError(error) {
       return 'This organization is not accepting direct joins.';
     case 'SERVICE_UNAVAILABLE':
       return 'The service is temporarily unavailable. Please try again.';
+    case 'TECHNICIAN_NOT_ELIGIBLE':
+      return 'That technician must be VERIFIED and AVAILABLE before assignment.';
+    case 'INVALID_STATUS_TRANSITION':
+      return 'That status change is not allowed for this issue.';
     case 'VALIDATION_ERROR':
       return normalized.message;
     default:

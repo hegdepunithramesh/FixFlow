@@ -79,23 +79,32 @@ This is the permanent decision register for FixFlow through Phase 3 Batches 1–
 
 - `D-54` — **Reporter registration requires organization selection.** Every Reporter account belongs to an organization, avoiding incomplete onboarding and ambiguous account state. `organizationId` is required by `reporterRegisterSchema`, and `authService.register` always joins through the existing organization joining service: the organization must exist and be ACTIVE, direct joining must be enabled, and a valid join code is required when `requireJoinCode` is set. User and REPORTER Membership are created in one transaction with rollback on any failure; the membership role is always `REPORTER`. Missing/invalid organization IDs fail with `VALIDATION_ERROR`, and invalid/archived organizations, disabled joining and missing/invalid join codes fail safely without persisting a User. Registration does not auto-login. Frontend organization discovery/selection remains a future Batch 9 concern; the backend contract is fully enforced.
 
+## Phase 4 — Core Issue Management (implemented)
+
+- `D-55` — **Issue model and numbering.** `Issue` stores organizationId, an organization-unique numeric `issueNumber`, title, description, controlled category/priority/status, reporterId, assignedTechnicianId (TechnicianProfile reference), optional dueDate/location, resolvedAt/closedAt and internal status/assignment history. Indexes are organization-scoped and list queries are paginated.
+- `D-56` — **Issue permissions.** Owners/Admins may view all organization issues, update details, assign technicians and change status; Reporters may create issues and view only their own; technicians have no membership and access only issues assigned to their global profile; Platform Super Admins gain no automatic issue access.
+- `D-57` — **Assignment.** Only Owners/Admins assign or reassign, and only a `VERIFIED` + `AVAILABLE` TechnicianProfile may be assigned at operation time (`TECHNICIAN_NOT_ELIGIBLE` otherwise). Assignment changes are recorded in internal `assignmentHistory` for a future activity timeline; no technician membership is created.
+- `D-58` — **Lifecycle.** Transitions are backend-validated: `OPEN → ACKNOWLEDGED → IN_PROGRESS → ON_HOLD → IN_PROGRESS → RESOLVED → CLOSED`, plus reopen `RESOLVED/CLOSED → IN_PROGRESS` by Owners/Admins with an optional reason and retained assignee. Invalid transitions return `INVALID_STATUS_TRANSITION`; `resolvedAt`/`closedAt` and `statusHistory` are maintained consistently.
+
+- `D-59` — **Issue search, filters and technician status.** Organization issue lists support validated `q`, status, priority, category, assigned technician and unassigned filters with pagination; frontend filters are persisted in the URL. An assigned technician may mark only their own `IN_PROGRESS` issue `RESOLVED`; no other transition or issue access is granted. Reassignment and closing require UI confirmation.
+
 ## Planned decisions — future phases (not implemented)
 
-| ID     | Decision                                | Planned default                                                                                |
-| ------ | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `P-01` | Technician visibility (issues)          | Assigned + unassigned issues only; technicians may create issues                               |
-| `P-02` | Technician reassignment (issues)        | Strictly Owner/Admin                                                                           |
-| `P-03` | Reopen                                  | Owner/Admin and assigned technician, from `resolved` only, reason mandatory, assignee retained |
-| `P-04` | Reporter delete/restore                 | Only own issues while `open`; recycle bin shows own deleted issues                             |
-| `P-05` | Upvote                                  | Removable toggle, one per user, informational only                                             |
-| `P-06` | Analytics visibility                    | Owner/Admin only                                                                               |
-| `P-07` | Activity on permanent deletion          | Retain immutable logs; delete operational records only                                         |
-| `P-08` | Attachments                             | Direct signed upload; 10 MB per file, 10 files per issue; JPEG, PNG, WebP, PDF                 |
-| `P-09` | Resolution note                         | Required on the `resolve` transition only                                                      |
-| `P-10` | Email provider                          | Resend behind `config/emailProvider.js`; swappable in one file (not yet present)               |
-| `P-11` | Outbox processor                        | Render Cron Job calling a secret-guarded endpoint; no Redis and no separate worker service     |
-| `P-12` | Invitation token in outbox              | Encrypted in outbox payload, redacted from logs, cleared after successful delivery             |
-| `P-13` | WorkAssignment, comments, notifications | Planned future scope; no endpoints, models or logic exist yet                                  |
-| `P-14` | OTP, email verification, password reset | Deferred stretch features; no placeholder fields or disabled checks exist                      |
+| ID     | Decision                                | Planned default                                                                                                                 |
+| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `P-01` | Technician visibility (issues)          | Planned: assigned + unassigned issues and technician issue creation. Batch 4.1 implements assigned-only access (`D-56`).        |
+| `P-02` | Technician reassignment (issues)        | Strictly Owner/Admin — implemented by `D-57` (retained for traceability)                                                        |
+| `P-03` | Reopen                                  | Planned: assigned-technician reopen and mandatory reason. Owner/Admin reopen from `RESOLVED`/`CLOSED` is implemented by `D-58`. |
+| `P-04` | Reporter delete/restore                 | Only own issues while `open`; recycle bin shows own deleted issues                                                              |
+| `P-05` | Upvote                                  | Removable toggle, one per user, informational only                                                                              |
+| `P-06` | Analytics visibility                    | Owner/Admin only                                                                                                                |
+| `P-07` | Activity on permanent deletion          | Retain immutable logs; delete operational records only                                                                          |
+| `P-08` | Attachments                             | Direct signed upload; 10 MB per file, 10 files per issue; JPEG, PNG, WebP, PDF                                                  |
+| `P-09` | Resolution note                         | Planned: required on the `RESOLVED` transition only (not implemented in Batch 4.1)                                              |
+| `P-10` | Email provider                          | Resend behind `config/emailProvider.js`; swappable in one file (not yet present)                                                |
+| `P-11` | Outbox processor                        | Render Cron Job calling a secret-guarded endpoint; no Redis and no separate worker service                                      |
+| `P-12` | Invitation token in outbox              | Encrypted in outbox payload, redacted from logs, cleared after successful delivery                                              |
+| `P-13` | WorkAssignment, comments, notifications | Planned future scope; no endpoints, models or logic exist yet                                                                   |
+| `P-14` | OTP, email verification, password reset | Deferred stretch features; no placeholder fields or disabled checks exist                                                       |
 
 `P-01` concerns issue-level technician visibility only; it does not change the implemented global technician directory rule in `D-50`.
