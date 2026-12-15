@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import * as technicianApi from '../services/technicianApi';
 import { TECHNICIAN_SPECIALIZATIONS } from '../config/constants';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
 import EmptyState from '../components/ui/EmptyState';
@@ -71,48 +73,42 @@ export default function TechnicianDirectoryPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-ink">Technician directory</h1>
-          <p className="mt-1 text-sm text-muted">
-            Verified technicians who are currently available.
-          </p>
-        </div>
-        <Link
-          to="/technician/profile"
-          className="rounded-control border border-line px-3 py-2 text-sm text-secondary hover:bg-canvas"
-        >
-          My technician profile
-        </Link>
-      </div>
+      <PageHeader
+        title="Technician directory"
+        description="Verified technicians who are currently available."
+        actions={
+          <Link
+            to="/technician/profile"
+            className="rounded-control border border-line bg-surface px-3.5 py-2 text-sm font-medium text-secondary transition-colors hover:border-line-strong hover:bg-canvas hover:text-ink"
+          >
+            My technician profile
+          </Link>
+        }
+      />
 
       <form
         onSubmit={handleSearch}
-        className="mb-6 rounded-panel border border-line bg-surface p-5"
+        className="mb-6 rounded-panel border border-line bg-surface p-5 shadow-subtle"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Input
             label="Search"
             value={filters.q}
             onChange={(event) => setField('q', event.target.value)}
             placeholder="Description, skills or location"
           />
-          <label className="block">
-            <span className="mb-1 block text-sm font-medium text-secondary">Specialization</span>
-            <select
-              aria-label="Specialization"
-              value={filters.specialization}
-              onChange={(event) => setField('specialization', event.target.value)}
-              className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-            >
-              <option value="">All specializations</option>
-              {TECHNICIAN_SPECIALIZATIONS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Specialization"
+            value={filters.specialization}
+            onChange={(event) => setField('specialization', event.target.value)}
+          >
+            <option value="">All specializations</option>
+            {TECHNICIAN_SPECIALIZATIONS.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </Select>
           <Input
             label="Service area"
             value={filters.serviceArea}
@@ -128,14 +124,14 @@ export default function TechnicianDirectoryPage() {
             value={filters.state}
             onChange={(event) => setField('state', event.target.value)}
           />
-        </div>
-        <div className="mt-4 flex gap-2">
-          <Button type="submit" disabled={action.state === 'loading'}>
-            {action.state === 'loading' ? 'Searching…' : 'Search'}
-          </Button>
-          <Button type="button" variant="secondary" onClick={handleReset}>
-            Reset
-          </Button>
+          <div className="flex items-end gap-2">
+            <Button type="submit" disabled={action.state === 'loading'}>
+              {action.state === 'loading' ? 'Searching…' : 'Search'}
+            </Button>
+            <Button type="button" variant="secondary" onClick={handleReset}>
+              Reset
+            </Button>
+          </div>
         </div>
       </form>
 
@@ -155,14 +151,14 @@ export default function TechnicianDirectoryPage() {
           {result.items.map((technician) => (
             <article
               key={technician.id}
-              className="rounded-panel border border-line bg-surface p-5"
+              className="rounded-panel border border-line bg-surface p-5 shadow-subtle transition-colors hover:border-line-strong"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="font-display text-base font-semibold text-ink">
                     {technician.user?.name || 'Technician'}
                   </h2>
-                  <p className="text-xs text-muted">
+                  <p className="mt-0.5 text-xs text-muted">
                     {[technician.currentLocation?.city, technician.currentLocation?.state]
                       .filter(Boolean)
                       .join(', ') || 'Location not provided'}
@@ -172,11 +168,13 @@ export default function TechnicianDirectoryPage() {
                   {technician.availability}
                 </Badge>
               </div>
-              <p className="mt-3 text-sm text-secondary">{technician.description}</p>
-              <dl className="mt-3 space-y-2 text-sm">
+              <p className="mt-3 text-sm leading-relaxed text-secondary">
+                {technician.description}
+              </p>
+              <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
                 <div>
                   <dt className="inline text-muted">Specializations: </dt>
-                  <dd className="inline text-secondary">
+                  <dd className="inline text-ink">
                     {(technician.specializations ?? []).join(', ') || '—'}
                   </dd>
                 </div>
@@ -210,6 +208,7 @@ export default function TechnicianDirectoryPage() {
           <div className="flex gap-2">
             <Button
               variant="secondary"
+              size="sm"
               disabled={page <= 1 || action.state === 'loading'}
               onClick={() => load(page - 1)}
             >
@@ -217,6 +216,7 @@ export default function TechnicianDirectoryPage() {
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               disabled={page >= result.totalPages || action.state === 'loading'}
               onClick={() => load(page + 1)}
             >

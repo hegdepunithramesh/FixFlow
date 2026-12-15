@@ -3,12 +3,14 @@ import { useAuth } from '../context/AuthContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import * as platformAdminApi from '../services/platformAdminApi';
 import { TECHNICIAN_VERIFICATION_STATUSES } from '../config/constants';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 import Modal from '../components/ui/Modal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 
@@ -20,9 +22,9 @@ const STATUS_TONE = {
 
 function Stat({ label, value }) {
   return (
-    <div className="rounded-panel border border-line bg-surface px-4 py-3">
-      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-1 font-display text-xl font-semibold text-ink">{value ?? 0}</p>
+    <div className="rounded-panel border border-line bg-surface px-4 py-3.5 shadow-subtle">
+      <p className="text-xs font-medium uppercase tracking-wider text-muted">{label}</p>
+      <p className="mt-1 font-display text-2xl font-semibold text-ink">{value ?? 0}</p>
     </div>
   );
 }
@@ -153,7 +155,7 @@ export default function PlatformAdminPage() {
 
   if (!isPlatformAdmin) {
     return (
-      <div className="rounded-panel border border-line bg-surface p-6">
+      <div className="rounded-panel border border-line bg-surface p-6 shadow-subtle">
         <h1 className="font-display text-lg font-semibold text-ink">
           Platform Super Admin access required
         </h1>
@@ -167,21 +169,12 @@ export default function PlatformAdminPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="font-display text-2xl font-semibold text-ink">Platform administration</h1>
-        <p className="mt-1 text-sm text-muted">
-          Technician verification, suspension and platform activity.
-        </p>
-      </div>
+      <PageHeader
+        title="Platform administration"
+        description="Technician verification, suspension and platform activity."
+      />
 
-      {message && (
-        <div
-          role="status"
-          className="mb-4 rounded-control border border-success/20 bg-success/5 px-3 py-2 text-sm text-success"
-        >
-          {message}
-        </div>
-      )}
+      <StatusBanner>{message}</StatusBanner>
       <ErrorBanner error={statsAction.error} />
       <ErrorBanner error={listAction.error} />
       <ErrorBanner error={detailAction.error} />
@@ -210,7 +203,7 @@ export default function PlatformAdminPage() {
               aria-label="Technician status filter"
               value={statusFilter}
               onChange={handleFilter}
-              className="rounded-control border border-line bg-surface px-2 py-1 text-sm text-ink"
+              className="rounded-control border border-line bg-surface px-2.5 py-1.5 text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
             >
               <option value="">All</option>
               {TECHNICIAN_VERIFICATION_STATUSES.map((status) => (
@@ -230,11 +223,11 @@ export default function PlatformAdminPage() {
           />
         )}
         {technicians.length > 0 && (
-          <div className="overflow-hidden rounded-panel border border-line bg-surface">
+          <div className="overflow-hidden rounded-panel border border-line bg-surface shadow-subtle">
             {technicians.map((technician) => (
               <div
                 key={technician.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5 transition-colors last:border-b-0 hover:bg-canvas/40"
               >
                 <div>
                   <p className="text-sm font-medium text-ink">
@@ -249,11 +242,16 @@ export default function PlatformAdminPage() {
                   <Badge tone={technician.availability === 'AVAILABLE' ? 'success' : 'neutral'}>
                     {technician.availability}
                   </Badge>
-                  <Button variant="secondary" onClick={() => openTechnician(technician.id)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openTechnician(technician.id)}
+                  >
                     Inspect
                   </Button>
                   {technician.verificationStatus === 'PENDING_VERIFICATION' && (
                     <Button
+                      size="sm"
                       disabled={verifyAction.state === 'loading'}
                       onClick={() => setVerifyTarget(technician)}
                     >
@@ -263,6 +261,7 @@ export default function PlatformAdminPage() {
                   {['VERIFIED', 'PENDING_VERIFICATION'].includes(technician.verificationStatus) && (
                     <Button
                       variant="danger"
+                      size="sm"
                       disabled={suspendAction.state === 'loading'}
                       onClick={() => {
                         setSuspendTarget(technician);
@@ -286,6 +285,7 @@ export default function PlatformAdminPage() {
             <div className="flex gap-2">
               <Button
                 variant="secondary"
+                size="sm"
                 disabled={page <= 1 || listAction.state === 'loading'}
                 onClick={() => loadTechnicians(page - 1)}
               >
@@ -293,6 +293,7 @@ export default function PlatformAdminPage() {
               </Button>
               <Button
                 variant="secondary"
+                size="sm"
                 disabled={page >= totalPages || listAction.state === 'loading'}
                 onClick={() => loadTechnicians(page + 1)}
               >
@@ -310,14 +311,16 @@ export default function PlatformAdminPage() {
           <p className="text-sm text-muted">No platform activity recorded yet.</p>
         )}
         {auditLogs.length > 0 && (
-          <div className="overflow-hidden rounded-panel border border-line bg-surface">
+          <div className="overflow-hidden rounded-panel border border-line bg-surface shadow-subtle">
             {auditLogs.map((entry) => (
               <div
                 key={entry.id}
-                className="flex justify-between gap-4 border-b border-line px-4 py-2 text-sm last:border-b-0"
+                className="flex flex-wrap justify-between gap-4 border-b border-line px-5 py-2.5 text-sm last:border-b-0"
               >
-                <span className="text-ink">{entry.action}</span>
-                <span className="text-muted">{new Date(entry.createdAt).toLocaleString()}</span>
+                <span className="font-medium text-ink">{entry.action}</span>
+                <span className="text-xs text-muted">
+                  {new Date(entry.createdAt).toLocaleString()}
+                </span>
               </div>
             ))}
           </div>
@@ -326,10 +329,10 @@ export default function PlatformAdminPage() {
 
       {selected && (
         <Modal title="Technician profile" onClose={() => setSelected(null)}>
-          <dl className="space-y-2 text-sm">
+          <dl className="space-y-2.5 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Name</dt>
-              <dd className="text-secondary">{selected.user?.name || '—'}</dd>
+              <dd className="text-ink">{selected.user?.name || '—'}</dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Email</dt>
@@ -360,7 +363,9 @@ export default function PlatformAdminPage() {
               </dd>
             </div>
           </dl>
-          <p className="mt-3 text-sm text-secondary">{selected.description}</p>
+          <p className="mt-4 border-t border-line pt-3 text-sm text-secondary">
+            {selected.description}
+          </p>
           <div className="mt-5 flex justify-end gap-2">
             {selected.verificationStatus === 'PENDING_VERIFICATION' && (
               <Button
@@ -396,6 +401,7 @@ export default function PlatformAdminPage() {
           title="Verify technician"
           message={`Verify ${verifyTarget.user?.name || 'this technician'}? They will become available in the directory if available.`}
           confirmLabel="Verify"
+          variant="primary"
           busy={verifyAction.state === 'loading'}
           onCancel={() => setVerifyTarget(null)}
           onConfirm={handleVerify}

@@ -14,7 +14,21 @@ vi.mock('./services/authApi', () => ({
 }));
 
 describe('App', () => {
-  it('routes unauthenticated users to sign in', async () => {
+  it('renders the public landing page at /', async () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Structured issue resolution for modern organizations.',
+      }),
+    ).toBeVisible();
+    expect(screen.getAllByRole('link', { name: 'Sign in' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'Get started' }).length).toBeGreaterThan(0);
+  });
+
+  it('routes unauthenticated users to sign in when visiting a protected route', async () => {
+    window.history.pushState({}, '', '/organizations');
     render(<App />);
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();

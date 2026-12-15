@@ -77,7 +77,7 @@ export default function ActivityTimeline({ organizationId, issueId, scope = 'org
   }, [load]);
 
   return (
-    <section className="mt-8 rounded-panel border border-line bg-surface p-5">
+    <section className="mt-6 rounded-panel border border-line bg-surface p-5 shadow-subtle">
       <h2 className="font-display text-base font-semibold text-ink">Activity</h2>
 
       <ErrorBanner error={displayError(error)} onRetry={() => load(page)} />
@@ -91,14 +91,14 @@ export default function ActivityTimeline({ organizationId, issueId, scope = 'org
       )}
 
       {items.length > 0 && (
-        <ol className="mt-5 space-y-3">
+        <ol className="mt-4 space-y-3">
           {items.map((item) => {
             const isStatus = item.type === 'STATUS_CHANGE';
             return (
               <li
                 key={item.id}
                 className={`rounded-control border px-4 py-3 ${
-                  isStatus ? 'border-primary/30 bg-primary/5' : 'border-line bg-canvas'
+                  isStatus ? 'border-primary/25 bg-primary-tint/50' : 'border-line bg-canvas'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,12 +118,12 @@ export default function ActivityTimeline({ organizationId, issueId, scope = 'org
                   </time>
                 </div>
                 {isStatus ? (
-                  <p className="mt-2 text-sm text-secondary">
+                  <p className="mt-1.5 text-sm text-secondary">
                     {item.fromStatus || '—'} → {item.toStatus}
                     {item.reason ? <span className="text-muted"> · {item.reason}</span> : null}
                   </p>
                 ) : (
-                  <p className="mt-2 text-sm text-secondary">
+                  <p className="mt-1.5 text-sm text-secondary">
                     {technicianName(item.previousTechnician, item.previousTechnicianId)} →{' '}
                     {technicianName(item.technician, item.technicianId)}
                   </p>
@@ -136,7 +136,12 @@ export default function ActivityTimeline({ organizationId, issueId, scope = 'org
 
       {page < totalPages && (
         <div className="mt-4">
-          <Button variant="secondary" disabled={state === 'loading'} onClick={() => load(page + 1)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={state === 'loading'}
+            onClick={() => load(page + 1)}
+          >
             {state === 'loading' ? 'Loading…' : 'Load more activity'}
           </Button>
         </div>

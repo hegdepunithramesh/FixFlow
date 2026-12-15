@@ -1,36 +1,46 @@
 /** @type {import('tailwindcss').Config} */
+const withOpacity = (variable) => `rgb(var(${variable}) / <alpha-value>)`;
+
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       colors: {
-        canvas: '#F7F8FA',
-        surface: '#FFFFFF',
-        ink: '#16181D',
-        secondary: '#414756',
-        muted: '#6B7280',
-        line: '#E3E6EC',
+        surface: withOpacity('--ff-surface-rgb'),
+        canvas: withOpacity('--ff-canvas-rgb'),
+        'canvas-subtle': withOpacity('--ff-canvas-subtle-rgb'),
+        ink: withOpacity('--ff-ink-rgb'),
+        secondary: withOpacity('--ff-secondary-rgb'),
+        'slate-surface': withOpacity('--ff-slate-surface-rgb'),
+        muted: withOpacity('--ff-muted-rgb'),
+        line: withOpacity('--ff-line-rgb'),
+        'line-strong': withOpacity('--ff-line-strong-rgb'),
         primary: {
-          DEFAULT: '#2457C5',
-          hover: '#1D47A0',
-          tint: '#EEF3FF',
+          DEFAULT: withOpacity('--ff-primary-rgb'),
+          hover: withOpacity('--ff-primary-hover-rgb'),
+          tint: withOpacity('--ff-primary-tint-rgb'),
         },
-        success: '#1F8A5B',
-        warning: '#B4681A',
-        danger: '#C0392B',
-        info: '#2B6CB0',
+        accent: {
+          DEFAULT: withOpacity('--ff-accent-rgb'),
+          tint: withOpacity('--ff-accent-tint-rgb'),
+        },
+        success: withOpacity('--ff-success-rgb'),
+        warning: withOpacity('--ff-warning-rgb'),
+        danger: withOpacity('--ff-danger-rgb'),
+        info: withOpacity('--ff-primary-rgb'),
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
-        mono: ['ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       borderRadius: {
-        panel: '6px',
-        control: '4px',
+        panel: '8px',
+        control: '6px',
       },
       boxShadow: {
-        subtle: '0 1px 2px rgba(16, 24, 40, 0.06)',
+        subtle: '0 1px 2px rgba(17, 24, 39, 0.05)',
+        card: '0 1px 3px rgba(17, 24, 39, 0.06), 0 1px 2px rgba(17, 24, 39, 0.04)',
       },
     },
   },

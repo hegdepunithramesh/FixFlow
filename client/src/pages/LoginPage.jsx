@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
+import BrandMark from '../components/ui/BrandMark';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -27,49 +29,62 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-6 py-16">
-      <p className="text-xs font-semibold uppercase tracking-widest text-primary">FixFlow</p>
-      <h1 className="mt-2 font-display text-2xl font-semibold text-ink">Sign in</h1>
-      <p className="mt-1 text-sm text-muted">Continue to your organization workspace.</p>
-
-      <div className="mt-8 rounded-panel border border-line bg-surface p-6">
-        {location.state?.registered && (
-          <div
-            role="status"
-            className="mb-4 rounded-control border border-success/20 bg-success/5 px-3 py-2 text-sm text-success"
-          >
-            Account created for {location.state.email}. Sign in to continue.
-          </div>
-        )}
-        <ErrorBanner error={action.error} />
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-          />
-          <Input
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-          <Button type="submit" className="w-full" disabled={action.state === 'loading'}>
-            {action.state === 'loading' ? 'Signing in…' : 'Sign in'}
-          </Button>
-        </form>
-        <p className="mt-4 text-sm text-muted">
-          New here?{' '}
-          <Link to="/register" className="text-primary hover:underline">
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link to="/" className="flex items-center">
+            <BrandMark size="sm" />
+          </Link>
+          <Link to="/register" className="text-sm font-medium text-primary hover:underline">
             Create an account
           </Link>
-        </p>
-      </div>
+        </div>
+      </header>
+
+      <main className="flex flex-1 items-center justify-center px-4 py-12 sm:px-6">
+        <div className="w-full max-w-md">
+          <div className="mb-6">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">Sign in</h1>
+            <p className="mt-1 text-sm text-muted">Continue to your organization workspace.</p>
+          </div>
+
+          <div className="rounded-panel border border-line bg-surface p-6 shadow-card">
+            {location.state?.registered && (
+              <StatusBanner>
+                Account created for {location.state.email}. Sign in to continue.
+              </StatusBanner>
+            )}
+            <ErrorBanner error={action.error} />
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <Input
+                label="Email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+              <Input
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              <Button type="submit" className="w-full" disabled={action.state === 'loading'}>
+                {action.state === 'loading' ? 'Signing in…' : 'Sign in'}
+              </Button>
+            </form>
+            <p className="mt-5 border-t border-line pt-4 text-center text-sm text-muted">
+              New here?{' '}
+              <Link to="/register" className="font-medium text-primary hover:underline">
+                Create an account
+              </Link>
+            </p>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }

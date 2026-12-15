@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { usePermissions } from '../hooks/usePermissions';
 import * as issueApi from '../services/issueApi';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Spinner from '../components/ui/Spinner';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 
 export default function RecycleBinPage() {
@@ -76,7 +78,6 @@ export default function RecycleBinPage() {
       const deleted = confirmDelete;
       setConfirmDelete(null);
       setMessage(`Issue #${deleted.issueNumber} was permanently deleted.`);
-      // Reload so totals and pagination stay accurate.
       await load(items.length === 1 && page > 1 ? page - 1 : page);
     } catch {
       // Error is displayed by the action state; the dialog stays open for retry.
@@ -96,31 +97,17 @@ export default function RecycleBinPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <Link
-          to={`/organizations/${organizationId}/issues`}
-          className="text-sm text-primary hover:underline"
-        >
-          ← Back to issues
-        </Link>
-        <h1 className="mt-3 font-display text-2xl font-semibold text-ink">Recycle Bin</h1>
-        <p className="mt-1 text-sm text-muted">
-          Issues that were moved out of the normal issue list. Restore an issue to make it visible
-          again, or permanently delete it. Permanently deleted issues cannot be recovered.
-        </p>
-      </div>
+      <PageHeader
+        title="Recycle Bin"
+        description="Issues that were moved out of the normal issue list. Restore an issue to make it visible again, or permanently delete it. Permanently deleted issues cannot be recovered."
+        backTo={`/organizations/${organizationId}/issues`}
+        backLabel="Back to issues"
+      />
 
       <ErrorBanner error={listAction.error} onRetry={() => load(page)} />
       <ErrorBanner error={restoreAction.error} />
       <ErrorBanner error={deleteAction.error} />
-      {message && (
-        <div
-          role="status"
-          className="mb-4 rounded-control border border-success/20 bg-success/5 px-3 py-2 text-sm text-success"
-        >
-          {message}
-        </div>
-      )}
+      <StatusBanner>{message}</StatusBanner>
 
       {listAction.state === 'loading' && <Spinner label="Loading Recycle Bin…" />}
       {listAction.state === 'ready' && items.length === 0 && (
@@ -131,9 +118,9 @@ export default function RecycleBinPage() {
       )}
 
       {items.length > 0 && (
-        <div className="overflow-x-auto rounded-panel border border-line bg-surface">
+        <div className="overflow-x-auto rounded-panel border border-line bg-surface shadow-subtle">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+            <thead className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wider text-muted">
               <tr>
                 <th className="px-4 py-3">Issue</th>
                 <th className="px-4 py-3">Deleted date</th>
@@ -143,20 +130,24 @@ export default function RecycleBinPage() {
             </thead>
             <tbody>
               {items.map((item) => (
-                <tr key={item.id} className="border-b border-line last:border-b-0">
-                  <td className="px-4 py-3 font-medium text-ink">
+                <tr
+                  key={item.id}
+                  className="border-b border-line transition-colors last:border-b-0 hover:bg-canvas/40"
+                >
+                  <td className="px-4 py-3.5 font-medium text-ink">
                     #{item.issueNumber} {item.title}
                   </td>
-                  <td className="px-4 py-3 text-secondary">
+                  <td className="px-4 py-3.5 text-secondary">
                     {item.deletedAt ? new Date(item.deletedAt).toLocaleString() : '—'}
                   </td>
-                  <td className="px-4 py-3 text-secondary">
+                  <td className="px-4 py-3.5 text-secondary">
                     {item.deletedByUser?.name || item.deletedBy || '—'}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <div className="flex flex-wrap justify-end gap-2">
                       <Button
                         variant="secondary"
+                        size="sm"
                         disabled={actionBusy}
                         onClick={() => handleRestore(item)}
                       >
@@ -164,6 +155,7 @@ export default function RecycleBinPage() {
                       </Button>
                       <Button
                         variant="danger"
+                        size="sm"
                         disabled={actionBusy}
                         onClick={() => setConfirmDelete(item)}
                       >
@@ -186,6 +178,7 @@ export default function RecycleBinPage() {
           <div className="flex gap-2">
             <Button
               variant="secondary"
+              size="sm"
               disabled={page <= 1 || listAction.state === 'loading'}
               onClick={() => load(page - 1)}
             >
@@ -193,6 +186,7 @@ export default function RecycleBinPage() {
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               disabled={page >= totalPages || listAction.state === 'loading'}
               onClick={() => load(page + 1)}
             >

@@ -7,16 +7,19 @@ import * as invitationApi from '../services/invitationApi';
 import * as adminJoinRequestApi from '../services/adminJoinRequestApi';
 import * as membershipApi from '../services/membershipApi';
 import { INVITABLE_ROLES } from '../config/constants';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 
 function Panel({ title, description, children }) {
   return (
-    <section className="rounded-panel border border-line bg-surface p-5">
+    <section className="rounded-panel border border-line bg-surface p-5 shadow-subtle">
       <h2 className="font-display text-base font-semibold text-ink">{title}</h2>
       {description && <p className="mt-1 text-sm text-muted">{description}</p>}
       <div className="mt-4">{children}</div>
@@ -47,6 +50,7 @@ export default function OrganizationSettingsPage() {
   const [directJoiningEnabled, setDirectJoiningEnabled] = useState(false);
   const [requireJoinCode, setRequireJoinCode] = useState(false);
   const [joinCode, setJoinCode] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [invitations, setInvitations] = useState([]);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('REPORTER');
@@ -84,6 +88,7 @@ export default function OrganizationSettingsPage() {
 
   async function handleJoining(event) {
     event.preventDefault();
+    setStatusMessage('');
     try {
       const result = await joiningAction.run(() =>
         organizationApi.updateJoiningSettings(organizationId, {
@@ -94,12 +99,14 @@ export default function OrganizationSettingsPage() {
       );
       setOrganization(result.organization ?? (await organizationApi.get(organizationId)));
       if (result.joinCode) setJoinCode(result.joinCode);
+      setStatusMessage('Joining settings updated.');
     } catch {
       // Error is displayed by the action state.
     }
   }
 
   async function handleRotate() {
+    setStatusMessage('');
     try {
       const result = await rotationAction.run(() => organizationApi.rotateJoinCode(organizationId));
       setJoinCode(result.joinCode ?? '');
@@ -112,6 +119,7 @@ export default function OrganizationSettingsPage() {
 
   async function handleInvite(event) {
     event.preventDefault();
+    setStatusMessage('');
     try {
       const result = await invitationAction.run(() =>
         invitationApi.create(organizationId, { email: inviteEmail.trim(), role: inviteRole }),
@@ -125,6 +133,7 @@ export default function OrganizationSettingsPage() {
   }
 
   async function handleRevoke(invitation) {
+    setStatusMessage('');
     try {
       const result = await invitationAction.run(() =>
         invitationApi.revoke(organizationId, invitation.id),
@@ -132,6 +141,7 @@ export default function OrganizationSettingsPage() {
       setInvitations((current) =>
         current.map((item) => (item.id === invitation.id ? result.invitation : item)),
       );
+      setStatusMessage(`Revoked invitation for ${invitation.invitedEmail}.`);
       setConfirm(null);
     } catch {
       // Error is displayed by the action state.
@@ -139,6 +149,7 @@ export default function OrganizationSettingsPage() {
   }
 
   async function handleReview(request, decision) {
+    setStatusMessage('');
     try {
       const result = await requestAction.run(() =>
         decision === 'approve'
@@ -147,6 +158,7 @@ export default function OrganizationSettingsPage() {
       );
       const updated = result.request ?? result;
       setRequests((current) => current.map((item) => (item.id === request.id ? updated : item)));
+      setStatusMessage(`Admin request ${decision === 'approve' ? 'approved' : 'rejected'}.`);
     } catch {
       // Error is displayed by the action state.
     }
@@ -171,7 +183,7 @@ export default function OrganizationSettingsPage() {
   if (!organization) return null;
   if (!isOwner) {
     return (
-      <div className="rounded-panel border border-line bg-surface p-6 text-sm text-secondary">
+      <div className="rounded-panel border border-line bg-surface p-6 text-sm text-secondary shadow-subtle">
         Only the organization Owner can manage settings.
         <div className="mt-4">
           <Link to={`/organizations/${organizationId}`} className="text-primary hover:underline">
@@ -188,33 +200,34 @@ export default function OrganizationSettingsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-ink">
-            Settings · {organization.name}
-          </h1>
-          <p className="mt-1 text-sm text-muted">Owner controls for joining, access and audit.</p>
-        </div>
-        <Link
-          to={`/organizations/${organizationId}`}
-          className="rounded-control border border-line px-3 py-2 text-sm text-secondary hover:bg-canvas"
-        >
-          Back to organization
-        </Link>
-      </div>
+      <PageHeader
+        title={`Settings · ${organization.name}`}
+        description="Owner controls for joining, access and audit."
+        actions={
+          <Link
+            to={`/organizations/${organizationId}`}
+            className="rounded-control border border-line bg-surface px-3.5 py-2 text-sm font-medium text-secondary transition-colors hover:border-line-strong hover:bg-canvas hover:text-ink"
+          >
+            Back to organization
+          </Link>
+        }
+      />
 
       <ErrorBanner error={joiningAction.error} />
       <ErrorBanner error={rotationAction.error} />
       <ErrorBanner error={invitationAction.error} />
       <ErrorBanner error={requestAction.error} />
       <ErrorBanner error={transferAction.error} />
+      <StatusBanner>{statusMessage}</StatusBanner>
 
       {joinCode && (
         <div
           role="status"
-          className="mb-6 rounded-panel border border-primary/20 bg-primary-tint px-4 py-3 text-sm text-primary"
+          className="mb-6 rounded-panel border border-primary/25 bg-primary-tint px-4 py-3 text-sm text-primary"
         >
-          {joinCode.startsWith('Invitation token:') ? joinCode : `New join code: ${joinCode}`}
+          <p className="font-mono font-medium">
+            {joinCode.startsWith('Invitation token:') ? joinCode : `New join code: ${joinCode}`}
+          </p>
           <span className="mt-1 block text-xs text-secondary">
             Copy it now; it is shown only once.
           </span>
@@ -224,34 +237,32 @@ export default function OrganizationSettingsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Joining settings" description="Control how reporters join this organization.">
           <form onSubmit={handleJoining} className="space-y-4">
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-secondary">Visibility</span>
-              <select
-                aria-label="Visibility"
-                value={visibility}
-                onChange={(event) => setVisibility(event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-              >
-                <option value="PRIVATE">PRIVATE</option>
-                <option value="PUBLIC">PUBLIC</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-sm text-secondary">
-              <input
-                type="checkbox"
-                checked={directJoiningEnabled}
-                onChange={(event) => setDirectJoiningEnabled(event.target.checked)}
-              />
-              Allow direct joining
-            </label>
-            <label className="flex items-center gap-2 text-sm text-secondary">
-              <input
-                type="checkbox"
-                checked={requireJoinCode}
-                onChange={(event) => setRequireJoinCode(event.target.checked)}
-              />
-              Require a join code
-            </label>
+            <Select
+              label="Visibility"
+              value={visibility}
+              onChange={(event) => setVisibility(event.target.value)}
+            >
+              <option value="PRIVATE">PRIVATE</option>
+              <option value="PUBLIC">PUBLIC</option>
+            </Select>
+            <div className="space-y-2 rounded-control border border-line bg-canvas p-3">
+              <label className="flex items-center gap-2 text-sm text-secondary">
+                <input
+                  type="checkbox"
+                  checked={directJoiningEnabled}
+                  onChange={(event) => setDirectJoiningEnabled(event.target.checked)}
+                />
+                Allow direct joining
+              </label>
+              <label className="flex items-center gap-2 text-sm text-secondary">
+                <input
+                  type="checkbox"
+                  checked={requireJoinCode}
+                  onChange={(event) => setRequireJoinCode(event.target.checked)}
+                />
+                Require a join code
+              </label>
+            </div>
             <p className="text-xs text-muted">
               Private organizations cannot allow code-free direct joining.
             </p>
@@ -282,33 +293,30 @@ export default function OrganizationSettingsPage() {
               onChange={(event) => setInviteEmail(event.target.value)}
               required
             />
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-secondary">Role</span>
-              <select
-                aria-label="Invitation role"
-                value={inviteRole}
-                onChange={(event) => setInviteRole(event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-              >
-                {INVITABLE_ROLES.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label="Role"
+              ariaLabel="Invitation role"
+              value={inviteRole}
+              onChange={(event) => setInviteRole(event.target.value)}
+            >
+              {INVITABLE_ROLES.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </Select>
             <Button type="submit" disabled={invitationAction.state === 'loading'}>
               {invitationAction.state === 'loading' ? 'Sending…' : 'Create invitation'}
             </Button>
           </form>
-          <div className="mt-4 space-y-2">
+          <div className="mt-5 divide-y divide-line border-t border-line pt-2">
             {invitations.map((invitation) => (
               <div
                 key={invitation.id}
-                className="flex items-center justify-between gap-2 border-b border-line py-2 text-sm last:border-b-0"
+                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
               >
                 <span>
-                  <span className="text-ink">{invitation.invitedEmail}</span>
+                  <span className="font-medium text-ink">{invitation.invitedEmail}</span>
                   <span className="ml-2 text-xs text-muted">{invitation.intendedRole}</span>
                 </span>
                 <span className="flex items-center gap-2">
@@ -326,6 +334,7 @@ export default function OrganizationSettingsPage() {
                   {invitation.status === 'PENDING' && (
                     <Button
                       variant="secondary"
+                      size="sm"
                       onClick={() => setConfirm({ type: 'revoke', invitation })}
                       disabled={invitationAction.state === 'loading'}
                     >
@@ -335,7 +344,9 @@ export default function OrganizationSettingsPage() {
                 </span>
               </div>
             ))}
-            {invitations.length === 0 && <p className="text-sm text-muted">No invitations yet.</p>}
+            {invitations.length === 0 && (
+              <p className="py-3 text-sm text-muted">No invitations yet.</p>
+            )}
           </div>
         </Panel>
 
@@ -343,9 +354,9 @@ export default function OrganizationSettingsPage() {
           title="Admin requests"
           description="Review requests from users seeking Admin access."
         >
-          <div className="space-y-3">
+          <div className="divide-y divide-line">
             {requests.map((request) => (
-              <div key={request.id} className="border-b border-line pb-3 last:border-b-0">
+              <div key={request.id} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">
                     {request.user?.name || request.userId}
@@ -364,10 +375,13 @@ export default function OrganizationSettingsPage() {
                     {request.status}
                   </Badge>
                 </div>
-                <p className="text-xs text-muted">{request.reason || 'No reason provided'}</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {request.reason || 'No reason provided'}
+                </p>
                 {request.status === 'PENDING' && (
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-2.5 flex gap-2">
                     <Button
+                      size="sm"
                       disabled={requestAction.state === 'loading'}
                       onClick={() => handleReview(request, 'approve')}
                     >
@@ -375,6 +389,7 @@ export default function OrganizationSettingsPage() {
                     </Button>
                     <Button
                       variant="secondary"
+                      size="sm"
                       disabled={requestAction.state === 'loading'}
                       onClick={() => handleReview(request, 'reject')}
                     >
@@ -389,7 +404,7 @@ export default function OrganizationSettingsPage() {
         </Panel>
 
         <Panel title="Ownership and audit" description="Sensitive Owner-only actions.">
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
               <label className="block text-sm font-medium text-secondary" htmlFor="new-owner">
                 Transfer ownership to
@@ -398,7 +413,7 @@ export default function OrganizationSettingsPage() {
                 id="new-owner"
                 value={newOwnerId}
                 onChange={(event) => setNewOwnerId(event.target.value)}
-                className="mt-1 w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
+                className="mt-1.5 w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
               >
                 <option value="">Select an active member</option>
                 {transferCandidates.map((member) => (
@@ -407,7 +422,7 @@ export default function OrganizationSettingsPage() {
                   </option>
                 ))}
               </select>
-              <div className="mt-2">
+              <div className="mt-2.5">
                 <Button
                   variant="secondary"
                   disabled={!newOwnerId || transferAction.state === 'loading'}
@@ -417,12 +432,15 @@ export default function OrganizationSettingsPage() {
                 </Button>
               </div>
             </div>
-            <div>
+            <div className="border-t border-line pt-4">
               <h3 className="text-sm font-medium text-secondary">Recent audit activity</h3>
               <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">
                 {auditLogs.map((entry) => (
-                  <div key={entry.id} className="flex justify-between gap-3 text-xs">
-                    <span className="text-ink">{entry.action}</span>
+                  <div
+                    key={entry.id}
+                    className="flex justify-between gap-3 rounded-control bg-canvas px-3 py-1.5 text-xs"
+                  >
+                    <span className="font-medium text-ink">{entry.action}</span>
                     <span className="text-muted">{new Date(entry.createdAt).toLocaleString()}</span>
                   </div>
                 ))}

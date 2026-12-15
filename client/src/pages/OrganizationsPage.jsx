@@ -4,8 +4,10 @@ import { useOrganization } from '../context/OrganizationContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import * as organizationApi from '../services/organizationApi';
 import { ORGANIZATION_TYPES, ORGANIZATION_VISIBILITIES } from '../config/constants';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import Textarea from '../components/ui/Textarea';
 import Modal from '../components/ui/Modal';
 import Badge from '../components/ui/Badge';
@@ -30,6 +32,7 @@ export default function OrganizationsPage() {
   const navigate = useNavigate();
   const {
     organizations,
+    memberships,
     listState,
     error,
     loadOrganizations,
@@ -47,6 +50,10 @@ export default function OrganizationsPage() {
     clearOrganizationData();
     loadOrganizations();
   }, [clearOrganizationData, loadOrganizations]);
+
+  const roleByOrg = new Map(
+    (memberships || []).map((membership) => [String(membership.organizationId), membership.role]),
+  );
 
   async function handleCreate(event) {
     event.preventDefault();
@@ -86,23 +93,25 @@ export default function OrganizationsPage() {
     }
   }
 
+  const activeCount = organizations.filter((org) => org.status === 'ACTIVE').length;
+
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-ink">Organizations</h1>
-          <p className="mt-1 text-sm text-muted">Workspaces you actively belong to.</p>
-        </div>
-        <div className="flex gap-2">
-          <Link
-            to="/discover"
-            className="inline-flex items-center rounded-control border border-line bg-surface px-3 py-2 text-sm font-medium text-secondary hover:bg-canvas"
-          >
-            Discover organizations
-          </Link>
-          <Button onClick={() => setShowCreate(true)}>New organization</Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Organizations"
+        description="Workspaces you actively belong to."
+        actions={
+          <>
+            <Link
+              to="/discover"
+              className="inline-flex items-center rounded-control border border-line bg-surface px-3.5 py-2 text-sm font-medium text-secondary transition-colors hover:border-line-strong hover:bg-canvas hover:text-ink"
+            >
+              Discover organizations
+            </Link>
+            <Button onClick={() => setShowCreate(true)}>New organization</Button>
+          </>
+        }
+      />
 
       <ErrorBanner error={error} onRetry={loadOrganizations} />
       <ErrorBanner error={createAction.error} />
@@ -118,40 +127,78 @@ export default function OrganizationsPage() {
       )}
 
       {listState === 'ready' && organizations.length > 0 && (
-        <div className="overflow-hidden rounded-panel border border-line bg-surface">
-          {organizations.map((organization) => (
-            <div
-              key={organization.id}
-              className="flex items-center justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0"
-            >
-              <div>
-                <Link
-                  to={`/organizations/${organization.id}`}
-                  onClick={() => selectOrganization(organization.id)}
-                  className="font-medium text-ink hover:text-primary"
-                >
-                  {organization.name}
-                </Link>
-                <p className="text-xs text-muted">
-                  {organization.slug}
-                  {organization.city ? ` · ${organization.city}` : ''}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge tone={organization.visibility === 'PUBLIC' ? 'primary' : 'neutral'}>
-                  {organization.visibility || 'PRIVATE'}
-                </Badge>
-                <Badge tone={organization.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                  {organization.status}
-                </Badge>
-              </div>
+        <>
+          <div className="mb-5 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-panel border border-line bg-surface px-4 py-3 shadow-subtle">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted">Workspaces</p>
+              <p className="mt-1 font-display text-xl font-semibold text-ink">
+                {organizations.length}
+              </p>
             </div>
-          ))}
-        </div>
+            <div className="rounded-panel border border-line bg-surface px-4 py-3 shadow-subtle">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted">Active</p>
+              <p className="mt-1 font-display text-xl font-semibold text-ink">{activeCount}</p>
+            </div>
+            <div className="rounded-panel border border-line bg-surface px-4 py-3 shadow-subtle">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted">Quick join</p>
+              <Link
+                to="/invitations/accept"
+                className="mt-1 inline-block text-sm font-medium text-primary hover:underline"
+              >
+                Accept an invitation →
+              </Link>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-panel border border-line bg-surface shadow-subtle">
+            {organizations.map((organization) => {
+              const memberRole = roleByOrg.get(String(organization.id));
+              return (
+                <div
+                  key={organization.id}
+                  className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4 transition-colors last:border-b-0 hover:bg-canvas/50"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`/organizations/${organization.id}`}
+                        onClick={() => selectOrganization(organization.id)}
+                        className="font-medium text-ink hover:text-primary"
+                      >
+                        {organization.name}
+                      </Link>
+                      {memberRole && <Badge tone="primary">{memberRole}</Badge>}
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted">
+                      <span className="font-mono">{organization.slug}</span>
+                      {organization.type ? ` · ${organization.type}` : ''}
+                      {organization.city ? ` · ${organization.city}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={organization.visibility === 'PUBLIC' ? 'primary' : 'neutral'}>
+                      {organization.visibility || 'PRIVATE'}
+                    </Badge>
+                    <Badge tone={organization.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                      {organization.status}
+                    </Badge>
+                    <Link
+                      to={`/organizations/${organization.id}/issues`}
+                      onClick={() => selectOrganization(organization.id)}
+                      className="ml-1 rounded-control border border-line bg-surface px-2.5 py-1 text-xs font-medium text-secondary transition-colors hover:border-line-strong hover:text-ink"
+                    >
+                      Issues
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {showCreate && (
-        <Modal title="Create organization" onClose={() => setShowCreate(false)}>
+        <Modal title="Create organization" size="lg" onClose={() => setShowCreate(false)}>
           <form onSubmit={handleCreate} className="space-y-4">
             <Input
               label="Name"
@@ -160,21 +207,31 @@ export default function OrganizationsPage() {
               error={formError}
               required
             />
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-secondary">Type</span>
-              <select
-                aria-label="Organization type"
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Select
+                label="Type"
+                ariaLabel="Organization type"
                 value={form.type}
                 onChange={(event) => setField('type', event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
               >
                 {ORGANIZATION_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {type}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+              <Select
+                label="Visibility"
+                value={form.visibility}
+                onChange={(event) => setField('visibility', event.target.value)}
+              >
+                {ORGANIZATION_VISIBILITIES.map((visibility) => (
+                  <option key={visibility} value={visibility}>
+                    {visibility}
+                  </option>
+                ))}
+              </Select>
+            </div>
             <Textarea
               label="Description"
               rows={2}
@@ -187,7 +244,7 @@ export default function OrganizationsPage() {
               onChange={(event) => setField('address', event.target.value)}
               required
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Input
                 label="City"
                 value={form.city}
@@ -200,45 +257,32 @@ export default function OrganizationsPage() {
                 onChange={(event) => setField('state', event.target.value)}
                 required
               />
+              <Input
+                label="PIN code"
+                value={form.pinCode}
+                onChange={(event) => setField('pinCode', event.target.value)}
+                required
+              />
             </div>
-            <Input
-              label="PIN code"
-              value={form.pinCode}
-              onChange={(event) => setField('pinCode', event.target.value)}
-              required
-            />
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-secondary">Visibility</span>
-              <select
-                aria-label="Visibility"
-                value={form.visibility}
-                onChange={(event) => setField('visibility', event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-              >
-                {ORGANIZATION_VISIBILITIES.map((visibility) => (
-                  <option key={visibility} value={visibility}>
-                    {visibility}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-sm text-secondary">
-              <input
-                type="checkbox"
-                checked={form.directJoiningEnabled}
-                onChange={(event) => setField('directJoiningEnabled', event.target.checked)}
-              />
-              Allow direct joining
-            </label>
-            <label className="flex items-center gap-2 text-sm text-secondary">
-              <input
-                type="checkbox"
-                checked={form.requireJoinCode}
-                onChange={(event) => setField('requireJoinCode', event.target.checked)}
-              />
-              Require a join code
-            </label>
-            <div className="flex justify-end gap-2">
+            <div className="space-y-2 rounded-control border border-line bg-canvas p-3">
+              <label className="flex items-center gap-2 text-sm text-secondary">
+                <input
+                  type="checkbox"
+                  checked={form.directJoiningEnabled}
+                  onChange={(event) => setField('directJoiningEnabled', event.target.checked)}
+                />
+                Allow direct joining
+              </label>
+              <label className="flex items-center gap-2 text-sm text-secondary">
+                <input
+                  type="checkbox"
+                  checked={form.requireJoinCode}
+                  onChange={(event) => setField('requireJoinCode', event.target.checked)}
+                />
+                Require a join code
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <Button variant="secondary" onClick={() => setShowCreate(false)}>
                 Cancel
               </Button>

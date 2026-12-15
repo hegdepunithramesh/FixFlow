@@ -191,7 +191,7 @@ export default function CommentSection({ organizationId, issueId, scope = 'organ
   }
 
   return (
-    <section className="mt-8 rounded-panel border border-line bg-surface p-5">
+    <section className="mt-6 rounded-panel border border-line bg-surface p-5 shadow-subtle">
       <h2 className="font-display text-base font-semibold text-ink">Discussion</h2>
 
       <ErrorBanner error={displayError(listError)} onRetry={() => load(page)} />
@@ -199,7 +199,7 @@ export default function CommentSection({ organizationId, issueId, scope = 'organ
       <ErrorBanner error={displayError(editApiError)} />
       <ErrorBanner error={displayError(deleteError)} />
 
-      <form onSubmit={handleCreate} className="mt-4 space-y-2">
+      <form onSubmit={handleCreate} className="mt-4 space-y-2.5">
         <Textarea
           label="Add a comment"
           value={draft}
@@ -213,10 +213,10 @@ export default function CommentSection({ organizationId, issueId, scope = 'organ
         />
         {draftError && <p className="text-xs text-danger">{draftError}</p>}
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-muted">
+          <span className="font-mono text-xs text-muted">
             {draft.length}/{MAX_COMMENT_LENGTH} characters
           </span>
-          <Button type="submit" disabled={submitting || listState === 'loading'}>
+          <Button type="submit" size="sm" disabled={submitting || listState === 'loading'}>
             {submitting ? 'Posting…' : 'Post comment'}
           </Button>
         </div>
@@ -239,7 +239,7 @@ export default function CommentSection({ organizationId, issueId, scope = 'organ
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs text-muted">
-                  <span className="font-medium text-secondary">
+                  <span className="font-medium text-ink">
                     {comment.author?.name || 'Former member'}
                   </span>
                   {' · '}
@@ -249,11 +249,11 @@ export default function CommentSection({ organizationId, issueId, scope = 'organ
                   {comment.editedAt && <span> (edited)</span>}
                 </div>
                 {isOwn && editingId !== comment.id && (
-                  <div className="flex gap-2">
-                    <Button variant="ghost" onClick={() => startEdit(comment)}>
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => startEdit(comment)}>
                       Edit
                     </Button>
-                    <Button variant="ghost" onClick={() => setDeleteTarget(comment)}>
+                    <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(comment)}>
                       Delete
                     </Button>
                   </div>
@@ -276,6 +276,7 @@ export default function CommentSection({ organizationId, issueId, scope = 'organ
                   <div className="flex justify-end gap-2">
                     <Button
                       variant="secondary"
+                      size="sm"
                       disabled={editSubmitting}
                       onClick={() => {
                         setEditingId(null);
@@ -284,13 +285,15 @@ export default function CommentSection({ organizationId, issueId, scope = 'organ
                     >
                       Cancel
                     </Button>
-                    <Button type="submit" disabled={editSubmitting}>
+                    <Button type="submit" size="sm" disabled={editSubmitting}>
                       {editSubmitting ? 'Saving…' : 'Save comment'}
                     </Button>
                   </div>
                 </form>
               ) : (
-                <p className="mt-2 whitespace-pre-wrap text-sm text-secondary">{comment.content}</p>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-secondary">
+                  {comment.content}
+                </p>
               )}
             </article>
           );
@@ -301,6 +304,7 @@ export default function CommentSection({ organizationId, issueId, scope = 'organ
         <div className="mt-4">
           <Button
             variant="secondary"
+            size="sm"
             disabled={listState === 'loading'}
             onClick={() => load(page + 1)}
           >

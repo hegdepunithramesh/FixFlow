@@ -12,7 +12,7 @@ export default function OrgSwitcher() {
 
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">
+      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted">
         Organization
       </span>
       <select
@@ -28,7 +28,7 @@ export default function OrgSwitcher() {
           selectOrganization(id);
           navigate(`/organizations/${id}`);
         }}
-        className="w-full rounded-control border border-line bg-surface px-2 py-2 text-sm text-ink"
+        className="w-full rounded-control border border-line bg-surface px-2.5 py-2 text-sm text-ink outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15"
       >
         <option value="">Select an organization</option>
         {organizations.map((organization) => (

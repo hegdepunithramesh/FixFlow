@@ -3,12 +3,15 @@ import { Link } from 'react-router-dom';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import * as technicianApi from '../services/technicianApi';
 import { TECHNICIAN_SPECIALIZATIONS, TECHNICIAN_AVAILABILITIES } from '../config/constants';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import Textarea from '../components/ui/Textarea';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 
 const EMPTY_FORM = {
   specializations: [],
@@ -164,59 +167,60 @@ export default function TechnicianProfilePage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-ink">Technician profile</h1>
-          <p className="mt-1 text-sm text-muted">
-            Your profile is global and separate from any organization membership.
-          </p>
-        </div>
-        <Link
-          to="/technicians"
-          className="rounded-control border border-line px-3 py-2 text-sm text-secondary hover:bg-canvas"
-        >
-          Technician directory
-        </Link>
-      </div>
+      <PageHeader
+        title="Technician profile"
+        description="Your profile is global and separate from any organization membership."
+        actions={
+          <Link
+            to="/technicians"
+            className="rounded-control border border-line bg-surface px-3.5 py-2 text-sm font-medium text-secondary transition-colors hover:border-line-strong hover:bg-canvas hover:text-ink"
+          >
+            Technician directory
+          </Link>
+        }
+      />
 
       <ErrorBanner error={saveAction.error} />
       <ErrorBanner error={reverifyAction.error} />
-      {success && (
-        <div
-          role="status"
-          className="mb-4 rounded-control border border-success/20 bg-success/5 px-3 py-2 text-sm text-success"
-        >
-          {success}
-        </div>
-      )}
+      <StatusBanner>{success}</StatusBanner>
       {formError && (
         <div
           role="alert"
-          className="mb-4 rounded-control border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"
+          className="mb-4 rounded-panel border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
         >
           {formError}
         </div>
       )}
 
       {profile && !editing && (
-        <section className="mb-6 rounded-panel border border-line bg-surface p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={STATUS_TONE[profile.verificationStatus] || 'neutral'}>
-              {profile.verificationStatus}
-            </Badge>
-            <Badge tone={profile.availability === 'AVAILABLE' ? 'success' : 'neutral'}>
-              {profile.availability}
-            </Badge>
-            <span className="text-sm text-secondary">{profile.user?.name || 'Technician'}</span>
+        <section className="mb-6 rounded-panel border border-line bg-surface p-6 shadow-subtle">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={STATUS_TONE[profile.verificationStatus] || 'neutral'}>
+                {profile.verificationStatus}
+              </Badge>
+              <Badge tone={profile.availability === 'AVAILABLE' ? 'success' : 'neutral'}>
+                {profile.availability}
+              </Badge>
+              <span className="text-sm font-medium text-ink">
+                {profile.user?.name || 'Technician'}
+              </span>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+              Edit profile
+            </Button>
           </div>
-          <p className="mt-3 text-sm text-secondary">
+
+          <p className="mt-4 text-sm text-secondary">
             {STATUS_MESSAGE[profile.verificationStatus] || ''}
           </p>
+
           {profile.verificationStatus === 'SUSPENDED' && (
-            <div className="mt-3 rounded-control border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger">
+            <div className="mt-4 rounded-control border border-danger/20 bg-danger/5 px-4 py-3 text-sm text-danger">
               <p>Suspension reason: {profile.suspensionReason || 'Not provided'}</p>
               <div className="mt-3">
                 <Button
+                  size="sm"
                   disabled={reverifyAction.state === 'loading'}
                   onClick={handleReverification}
                 >
@@ -225,61 +229,72 @@ export default function TechnicianProfilePage() {
               </div>
             </div>
           )}
-          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+
+          <dl className="mt-5 grid gap-4 border-t border-line pt-4 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-muted">Specializations</dt>
-              <dd className="text-secondary">
+              <dt className="text-xs font-medium uppercase tracking-wider text-muted">
+                Specializations
+              </dt>
+              <dd className="mt-0.5 text-ink">
                 {(profile.specializations ?? []).join(', ') || '—'}
               </dd>
             </div>
             <div>
-              <dt className="text-muted">Skills</dt>
-              <dd className="text-secondary">{(profile.skills ?? []).join(', ') || '—'}</dd>
+              <dt className="text-xs font-medium uppercase tracking-wider text-muted">Skills</dt>
+              <dd className="mt-0.5 text-secondary">{(profile.skills ?? []).join(', ') || '—'}</dd>
             </div>
             <div>
-              <dt className="text-muted">Experience</dt>
-              <dd className="text-secondary">{profile.experienceYears} years</dd>
+              <dt className="text-xs font-medium uppercase tracking-wider text-muted">
+                Experience
+              </dt>
+              <dd className="mt-0.5 text-secondary">{profile.experienceYears} years</dd>
             </div>
             <div>
-              <dt className="text-muted">Location</dt>
-              <dd className="text-secondary">
+              <dt className="text-xs font-medium uppercase tracking-wider text-muted">Location</dt>
+              <dd className="mt-0.5 text-secondary">
                 {[profile.currentLocation?.city, profile.currentLocation?.state]
                   .filter(Boolean)
                   .join(', ') || '—'}
               </dd>
             </div>
             <div>
-              <dt className="text-muted">Service areas</dt>
-              <dd className="text-secondary">{(profile.serviceAreas ?? []).join(', ') || '—'}</dd>
+              <dt className="text-xs font-medium uppercase tracking-wider text-muted">
+                Service areas
+              </dt>
+              <dd className="mt-0.5 text-secondary">
+                {(profile.serviceAreas ?? []).join(', ') || '—'}
+              </dd>
             </div>
             <div>
-              <dt className="text-muted">Verified at</dt>
-              <dd className="text-secondary">
+              <dt className="text-xs font-medium uppercase tracking-wider text-muted">
+                Verified at
+              </dt>
+              <dd className="mt-0.5 text-secondary">
                 {profile.verifiedAt ? new Date(profile.verifiedAt).toLocaleDateString() : '—'}
               </dd>
             </div>
           </dl>
-          <p className="mt-3 text-sm text-secondary">{profile.description}</p>
-          <div className="mt-4">
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              Edit profile
-            </Button>
-          </div>
+          <p className="mt-4 border-t border-line pt-4 text-sm leading-relaxed text-secondary">
+            {profile.description}
+          </p>
         </section>
       )}
 
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="overflow-hidden rounded-panel border border-line bg-surface"
+          className="overflow-hidden rounded-panel border border-line bg-surface shadow-subtle"
         >
           <section className="border-b border-line px-6 py-5">
             <h2 className="font-display text-sm font-semibold text-ink">Expertise</h2>
             <fieldset className="mt-4">
               <legend className="mb-2 text-sm font-medium text-secondary">Specializations</legend>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2.5">
                 {TECHNICIAN_SPECIALIZATIONS.map((value) => (
-                  <label key={value} className="flex items-center gap-1.5 text-sm text-secondary">
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-center gap-1.5 rounded-control border border-line bg-canvas px-2.5 py-1.5 text-sm text-secondary hover:border-line-strong"
+                  >
                     <input
                       type="checkbox"
                       checked={form.specializations.includes(value)}
@@ -333,21 +348,17 @@ export default function TechnicianProfilePage() {
                 value={form.pinCode}
                 onChange={(event) => setField('pinCode', event.target.value)}
               />
-              <label className="block">
-                <span className="mb-1 block text-sm font-medium text-secondary">Availability</span>
-                <select
-                  aria-label="Availability"
-                  value={form.availability}
-                  onChange={(event) => setField('availability', event.target.value)}
-                  className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-                >
-                  {TECHNICIAN_AVAILABILITIES.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Select
+                label="Availability"
+                value={form.availability}
+                onChange={(event) => setField('availability', event.target.value)}
+              >
+                {TECHNICIAN_AVAILABILITIES.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </Select>
               <Input
                 label="Service areas (comma separated)"
                 value={form.serviceAreas}

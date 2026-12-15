@@ -4,11 +4,13 @@ import { useOrganization } from '../context/OrganizationContext';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import * as organizationApi from '../services/organizationApi';
 import * as adminJoinRequestApi from '../services/adminJoinRequestApi';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Textarea from '../components/ui/Textarea';
 import Badge from '../components/ui/Badge';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 import Spinner from '../components/ui/Spinner';
 import EmptyState from '../components/ui/EmptyState';
 import Modal from '../components/ui/Modal';
@@ -27,6 +29,7 @@ export default function DiscoverPage() {
   const [mode, setMode] = useState('join');
   const [joinCode, setJoinCode] = useState('');
   const [reason, setReason] = useState('');
+  const [message, setMessage] = useState('');
 
   const loadRequests = useCallback(async () => {
     try {
@@ -83,10 +86,12 @@ export default function DiscoverPage() {
 
   async function handleRequest(event) {
     event.preventDefault();
+    setMessage('');
     try {
       await requestAction.run(() =>
         adminJoinRequestApi.create(active.id, { reason: reason.trim() }),
       );
+      setMessage(`Admin access request sent to ${active.name}.`);
       setActive(null);
       await loadRequests();
     } catch {
@@ -95,8 +100,10 @@ export default function DiscoverPage() {
   }
 
   async function handleCancel(requestId) {
+    setMessage('');
     try {
       await cancelAction.run(() => adminJoinRequestApi.cancel(requestId));
+      setMessage('Admin access request cancelled.');
       await loadRequests();
     } catch {
       // Error is displayed by the cancel action state.
@@ -105,30 +112,32 @@ export default function DiscoverPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="font-display text-2xl font-semibold text-ink">Discover organizations</h1>
-        <p className="mt-1 text-sm text-muted">
-          Find a public organization, join with a code, or request Admin access.
-        </p>
-      </div>
+      <PageHeader
+        title="Discover organizations"
+        description="Find a public organization, join with a code, or request Admin access."
+      />
 
       <ErrorBanner error={searchAction.error} onRetry={() => load(query)} />
+      <StatusBanner>{message}</StatusBanner>
 
-      <div className="mb-6 flex flex-wrap items-end gap-2">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          load(query);
+        }}
+        className="mb-6 flex flex-wrap items-end gap-2 rounded-panel border border-line bg-surface p-4 shadow-subtle"
+      >
         <Input
           label="Search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Name, city or state"
+          className="flex-1 min-w-[220px]"
         />
-        <Button
-          variant="secondary"
-          onClick={() => load(query)}
-          disabled={searchAction.state === 'loading'}
-        >
+        <Button type="submit" variant="secondary" disabled={searchAction.state === 'loading'}>
           {searchAction.state === 'loading' ? 'Searching…' : 'Search'}
         </Button>
-      </div>
+      </form>
 
       {searchAction.state === 'loading' && <Spinner label="Finding organizations…" />}
 
@@ -140,21 +149,21 @@ export default function DiscoverPage() {
       )}
 
       {organizations.length > 0 && (
-        <div className="overflow-hidden rounded-panel border border-line bg-surface">
+        <div className="overflow-hidden rounded-panel border border-line bg-surface shadow-subtle">
           {organizations.map((organization) => (
             <div
               key={organization.id}
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 transition-colors last:border-b-0 hover:bg-canvas/50"
             >
-              <div>
+              <div className="min-w-0">
                 <p className="font-medium text-ink">{organization.name}</p>
-                <p className="text-xs text-muted">
+                <p className="mt-0.5 text-xs text-muted">
                   {[organization.type, organization.city, organization.state]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {!organization.joining?.directJoiningEnabled ? (
                   <Badge tone="neutral">Joining closed</Badge>
                 ) : organization.joining?.requireJoinCode ? (
@@ -163,11 +172,11 @@ export default function DiscoverPage() {
                   <Badge tone="success">Open to join</Badge>
                 )}
                 {organization.joining?.directJoiningEnabled && (
-                  <Button variant="secondary" onClick={() => open(organization, 'join')}>
+                  <Button variant="secondary" size="sm" onClick={() => open(organization, 'join')}>
                     Join
                   </Button>
                 )}
-                <Button variant="ghost" onClick={() => open(organization, 'admin')}>
+                <Button variant="ghost" size="sm" onClick={() => open(organization, 'admin')}>
                   Request Admin
                 </Button>
               </div>
@@ -180,11 +189,11 @@ export default function DiscoverPage() {
         <section className="mt-8">
           <h2 className="font-display text-base font-semibold text-ink">My Admin requests</h2>
           <ErrorBanner error={cancelAction.error} />
-          <div className="mt-3 overflow-hidden rounded-panel border border-line bg-surface">
+          <div className="mt-3 overflow-hidden rounded-panel border border-line bg-surface shadow-subtle">
             {myRequests.map((request) => (
               <div
                 key={request.id}
-                className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5 last:border-b-0"
               >
                 <div>
                   <p className="text-sm font-medium text-ink">
@@ -209,6 +218,7 @@ export default function DiscoverPage() {
                   {request.status === 'PENDING' && (
                     <Button
                       variant="secondary"
+                      size="sm"
                       disabled={cancelAction.state === 'loading'}
                       onClick={() => handleCancel(request.id)}
                     >

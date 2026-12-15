@@ -6,14 +6,17 @@ import * as issueApi from '../services/issueApi';
 import * as technicianApi from '../services/technicianApi';
 import { ISSUE_CATEGORIES, ISSUE_PRIORITIES, ISSUE_STATUSES } from '../config/constants';
 import { statusTone, priorityTone } from '../utils/issuePresentation';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import Textarea from '../components/ui/Textarea';
 import Modal from '../components/ui/Modal';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
 import EmptyState from '../components/ui/EmptyState';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 
 const EMPTY_FORM = {
   title: '',
@@ -42,6 +45,7 @@ export default function IssuesPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
+  const [createdMessage, setCreatedMessage] = useState('');
 
   const q = searchParams.get('q') || '';
   const status = searchParams.get('status') || '';
@@ -126,8 +130,9 @@ export default function IssuesPage() {
       return;
     }
     setFormError('');
+    setCreatedMessage('');
     try {
-      await createAction.run(() =>
+      const created = await createAction.run(() =>
         issueApi.create(organizationId, {
           title: form.title.trim(),
           description: form.description.trim(),
@@ -139,6 +144,9 @@ export default function IssuesPage() {
       );
       setShowCreate(false);
       setForm(EMPTY_FORM);
+      setCreatedMessage(
+        created?.issueNumber ? `Issue #${created.issueNumber} created.` : 'Issue created.',
+      );
       await load(1);
     } catch {
       // Form values are preserved so the user can retry.
@@ -149,39 +157,33 @@ export default function IssuesPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-ink">Issues</h1>
-          <p className="mt-1 text-sm text-muted">
-            {role === 'REPORTER'
-              ? 'Issues you reported in this organization.'
-              : 'Issues reported across this organization.'}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {can('viewRecycleBin') && (
-            <Link
-              to={`/organizations/${organizationId}/recycle-bin`}
-              className="inline-flex items-center rounded-control border border-line bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-canvas"
-            >
-              Recycle Bin
-            </Link>
-          )}
-          {can('createIssue') && <Button onClick={() => setShowCreate(true)}>New issue</Button>}
-        </div>
-      </div>
+      <PageHeader
+        title="Issues"
+        description={
+          role === 'REPORTER'
+            ? 'Issues you reported in this organization.'
+            : 'Issues reported across this organization.'
+        }
+        badges={total > 0 ? <Badge tone="neutral">{total} total</Badge> : null}
+        actions={
+          <>
+            {can('viewRecycleBin') && (
+              <Link
+                to={`/organizations/${organizationId}/recycle-bin`}
+                className="inline-flex items-center rounded-control border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-canvas"
+              >
+                Recycle Bin
+              </Link>
+            )}
+            {can('createIssue') && <Button onClick={() => setShowCreate(true)}>New issue</Button>}
+          </>
+        }
+      />
 
-      {location.state?.flash && (
-        <div
-          role="status"
-          className="mb-4 rounded-panel border border-success/20 bg-success/5 px-3 py-2 text-sm text-success"
-        >
-          {location.state.flash}
-        </div>
-      )}
+      <StatusBanner>{location.state?.flash || createdMessage}</StatusBanner>
 
       <form
-        className="mb-5 grid gap-3 rounded-panel border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3"
+        className="mb-5 grid gap-3 rounded-panel border border-line bg-surface p-4 shadow-subtle sm:grid-cols-2 lg:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
           updateParams({ q: searchDraft.trim() });
@@ -193,71 +195,59 @@ export default function IssuesPage() {
           onChange={(event) => setSearchDraft(event.target.value)}
           placeholder="#12 or leaking tap"
         />
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium text-secondary">Status</span>
-          <select
-            aria-label="Status filter"
-            value={status}
-            onChange={(event) => updateParams({ status: event.target.value })}
-            className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-          >
-            <option value="">All statuses</option>
-            {ISSUE_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium text-secondary">Priority</span>
-          <select
-            aria-label="Priority filter"
-            value={priority}
-            onChange={(event) => updateParams({ priority: event.target.value })}
-            className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-          >
-            <option value="">All priorities</option>
-            {ISSUE_PRIORITIES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium text-secondary">Category</span>
-          <select
-            aria-label="Category filter"
-            value={category}
-            onChange={(event) => updateParams({ category: event.target.value })}
-            className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-          >
-            <option value="">All categories</option>
-            {ISSUE_CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium text-secondary">Assigned technician</span>
-          <select
-            aria-label="Assigned technician filter"
-            value={assigned}
-            onChange={(event) => updateParams({ assigned: event.target.value })}
-            className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-          >
-            <option value="">Any assignment</option>
-            <option value="unassigned">Unassigned</option>
-            {technicians.map((technician) => (
-              <option key={technician.id} value={technician.id}>
-                {technician.user?.name || 'Technician'}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Status"
+          ariaLabel="Status filter"
+          value={status}
+          onChange={(event) => updateParams({ status: event.target.value })}
+        >
+          <option value="">All statuses</option>
+          {ISSUE_STATUSES.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Priority"
+          ariaLabel="Priority filter"
+          value={priority}
+          onChange={(event) => updateParams({ priority: event.target.value })}
+        >
+          <option value="">All priorities</option>
+          {ISSUE_PRIORITIES.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Category"
+          ariaLabel="Category filter"
+          value={category}
+          onChange={(event) => updateParams({ category: event.target.value })}
+        >
+          <option value="">All categories</option>
+          {ISSUE_CATEGORIES.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Assigned technician"
+          ariaLabel="Assigned technician filter"
+          value={assigned}
+          onChange={(event) => updateParams({ assigned: event.target.value })}
+        >
+          <option value="">Any assignment</option>
+          <option value="unassigned">Unassigned</option>
+          {technicians.map((technician) => (
+            <option key={technician.id} value={technician.id}>
+              {technician.user?.name || 'Technician'}
+            </option>
+          ))}
+        </Select>
         <div className="flex items-end gap-2">
           <Button type="submit" disabled={listAction.state === 'loading'}>
             {listAction.state === 'loading' ? 'Searching…' : 'Apply search'}
@@ -289,9 +279,9 @@ export default function IssuesPage() {
       )}
 
       {issues.length > 0 && (
-        <div className="overflow-hidden rounded-panel border border-line bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
+        <div className="overflow-x-auto rounded-panel border border-line bg-surface shadow-subtle">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wider text-muted">
               <tr>
                 <th className="px-4 py-3">Issue</th>
                 <th className="px-4 py-3">Category</th>
@@ -302,8 +292,11 @@ export default function IssuesPage() {
             </thead>
             <tbody>
               {issues.map((issue) => (
-                <tr key={issue.id} className="border-b border-line last:border-b-0">
-                  <td className="px-4 py-3">
+                <tr
+                  key={issue.id}
+                  className="border-b border-line transition-colors last:border-b-0 hover:bg-canvas/40"
+                >
+                  <td className="px-4 py-3.5">
                     <Link
                       to={`/organizations/${organizationId}/issues/${issue.id}`}
                       state={{ from: queryString }}
@@ -311,16 +304,18 @@ export default function IssuesPage() {
                     >
                       #{issue.issueNumber} {issue.title}
                     </Link>
-                    <p className="text-xs text-muted">{issue.reporter?.name || issue.reporterId}</p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {issue.reporter?.name || issue.reporterId}
+                    </p>
                   </td>
-                  <td className="px-4 py-3 text-secondary">{issue.category}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5 text-secondary">{issue.category}</td>
+                  <td className="px-4 py-3.5">
                     <Badge tone={priorityTone(issue.priority)}>{issue.priority}</Badge>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <Badge tone={statusTone(issue.status)}>{issue.status}</Badge>
                   </td>
-                  <td className="px-4 py-3 text-secondary">
+                  <td className="px-4 py-3.5 text-secondary">
                     {issue.assignedTechnician?.name || issue.assignedTechnicianId || '—'}
                   </td>
                 </tr>
@@ -338,6 +333,7 @@ export default function IssuesPage() {
           <div className="flex gap-2">
             <Button
               variant="secondary"
+              size="sm"
               disabled={page <= 1 || listAction.state === 'loading'}
               onClick={() => updateParams({ page: String(page - 1) })}
             >
@@ -345,6 +341,7 @@ export default function IssuesPage() {
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               disabled={page >= totalPages || listAction.state === 'loading'}
               onClick={() => updateParams({ page: String(page + 1) })}
             >
@@ -355,7 +352,7 @@ export default function IssuesPage() {
       )}
 
       {showCreate && (
-        <Modal title="Report an issue" onClose={() => setShowCreate(false)}>
+        <Modal title="Report an issue" size="lg" onClose={() => setShowCreate(false)}>
           <form onSubmit={handleCreate} className="space-y-4">
             <Input
               label="Title"
@@ -371,48 +368,44 @@ export default function IssuesPage() {
               onChange={(event) => setField('description', event.target.value)}
               required
             />
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-secondary">Category</span>
-              <select
-                aria-label="Category"
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Select
+                label="Category"
                 value={form.category}
                 onChange={(event) => setField('category', event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
               >
                 {ISSUE_CATEGORIES.map((value) => (
                   <option key={value} value={value}>
                     {value}
                   </option>
                 ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm font-medium text-secondary">Priority</span>
-              <select
-                aria-label="Priority"
+              </Select>
+              <Select
+                label="Priority"
                 value={form.priority}
                 onChange={(event) => setField('priority', event.target.value)}
-                className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
               >
                 {ISSUE_PRIORITIES.map((value) => (
                   <option key={value} value={value}>
                     {value}
                   </option>
                 ))}
-              </select>
-            </label>
-            <Input
-              label="Due date (optional)"
-              type="date"
-              value={form.dueDate}
-              onChange={(event) => setField('dueDate', event.target.value)}
-            />
-            <Input
-              label="Location (optional)"
-              value={form.location}
-              onChange={(event) => setField('location', event.target.value)}
-            />
-            <div className="flex justify-end gap-2">
+              </Select>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label="Due date (optional)"
+                type="date"
+                value={form.dueDate}
+                onChange={(event) => setField('dueDate', event.target.value)}
+              />
+              <Input
+                label="Location (optional)"
+                value={form.location}
+                onChange={(event) => setField('location', event.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <Button variant="secondary" onClick={() => setShowCreate(false)}>
                 Cancel
               </Button>

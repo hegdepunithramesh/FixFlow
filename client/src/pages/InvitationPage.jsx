@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import * as invitationApi from '../services/invitationApi';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 
 export default function InvitationPage() {
   const acceptAction = useAsyncAction();
@@ -41,22 +42,17 @@ export default function InvitationPage() {
 
   return (
     <div className="mx-auto w-full max-w-xl">
-      <h1 className="font-display text-2xl font-semibold text-ink">Organization invitation</h1>
-      <p className="mt-1 text-sm text-muted">
-        Enter the invitation token from your email. The signed-in email must match the invitation.
-      </p>
+      <PageHeader
+        title="Organization invitation"
+        description="Enter the invitation token from your email. The signed-in email must match the invitation."
+        backTo="/organizations"
+        backLabel="Back to organizations"
+      />
 
-      <div className="mt-6 rounded-panel border border-line bg-surface p-6">
+      <div className="rounded-panel border border-line bg-surface p-6 shadow-subtle">
         <ErrorBanner error={acceptAction.error} />
         <ErrorBanner error={rejectAction.error} />
-        {message && (
-          <div
-            role="status"
-            className="mb-4 rounded-control border border-success/20 bg-success/5 px-3 py-2 text-sm text-success"
-          >
-            {message}
-          </div>
-        )}
+        <StatusBanner>{message}</StatusBanner>
         <form onSubmit={handleAccept} className="space-y-4">
           <Input
             label="Invitation token"
@@ -80,17 +76,11 @@ export default function InvitationPage() {
             </Button>
           </div>
         </form>
-        <p className="mt-4 text-xs text-muted">
+        <p className="mt-4 border-t border-line pt-4 text-xs text-muted">
           Invitations expire after seven days. Invalid, expired, revoked and email-mismatched
           invitations are rejected by the server.
         </p>
       </div>
-
-      <p className="mt-4 text-sm text-muted">
-        <Link to="/organizations" className="text-primary hover:underline">
-          Back to organizations
-        </Link>
-      </p>
     </div>
   );
 }

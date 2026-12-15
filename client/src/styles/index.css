@@ -2,6 +2,39 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* 1. White: primary backgrounds & surfaces */
+  --ff-surface-rgb: 255 255 255;
+
+  /* 2. Cool Grey: page backgrounds & subtle surface variations */
+  --ff-canvas-rgb: 244 246 249;
+  --ff-canvas-subtle-rgb: 235 238 243;
+
+  /* 3. Muted Cobalt Blue: primary brand & interactive elements */
+  --ff-primary-rgb: 36 87 197;
+  --ff-primary-hover-rgb: 29 71 160;
+  --ff-primary-tint-rgb: 238 243 255;
+
+  /* 4. Charcoal / Slate: primary text, headings & strong visual elements */
+  --ff-ink-rgb: 17 24 39;
+  --ff-secondary-rgb: 55 65 81;
+  --ff-slate-surface-rgb: 30 41 59;
+
+  /* 5. Restrained Orange: limited highlights & secondary emphasis */
+  --ff-accent-rgb: 217 107 39;
+  --ff-accent-tint-rgb: 253 243 236;
+
+  /* 6. Neutral Grey Tones: borders, dividers & muted text */
+  --ff-line-rgb: 226 230 237;
+  --ff-line-strong-rgb: 203 210 221;
+  --ff-muted-rgb: 100 116 139;
+
+  /* Status-only indicators */
+  --ff-success-rgb: 31 138 91;
+  --ff-warning-rgb: 180 104 26;
+  --ff-danger-rgb: 192 57 43;
+}
+
 @layer base {
   html,
   body,
@@ -11,5 +44,6 @@
 
   body {
     @apply bg-canvas text-ink font-sans antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 }

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { usePermissions } from '../hooks/usePermissions';
 import * as issueApi from '../services/issueApi';
 import * as technicianApi from '../services/technicianApi';
 import { ISSUE_CATEGORIES, ISSUE_PRIORITIES } from '../config/constants';
 import { statusTone, priorityTone, NEXT_STATUSES } from '../utils/issuePresentation';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
 import ErrorBanner from '../components/ui/ErrorBanner';
+import StatusBanner from '../components/ui/StatusBanner';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
 import CommentSection from '../components/CommentSection';
 import ActivityTimeline from '../components/ActivityTimeline';
@@ -147,146 +150,93 @@ export default function IssueDetailPage() {
 
   const nextStatuses = NEXT_STATUSES[issue.status] || [];
   const isReopen = issue.status === 'RESOLVED' || issue.status === 'CLOSED';
+  const canManage = can('manageIssues');
 
   return (
     <div>
-      <div className="mb-6">
-        <Link
-          to={`/organizations/${organizationId}/issues${
-            location.state?.from ? `?${location.state.from}` : ''
-          }`}
-          className="text-sm text-primary hover:underline"
-        >
-          ← Back to issues
-        </Link>
-        <h1 className="mt-3 font-display text-2xl font-semibold text-ink">
-          #{issue.issueNumber} {issue.title}
-        </h1>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Badge tone={statusTone(issue.status)}>{issue.status}</Badge>
-          <Badge tone={priorityTone(issue.priority)}>{issue.priority}</Badge>
-          <Badge tone="neutral">{issue.category}</Badge>
-        </div>
-      </div>
+      <PageHeader
+        title={`#${issue.issueNumber} ${issue.title}`}
+        backTo={`/organizations/${organizationId}/issues${
+          location.state?.from ? `?${location.state.from}` : ''
+        }`}
+        backLabel="Back to issues"
+        badges={
+          <>
+            <Badge tone={statusTone(issue.status)}>{issue.status}</Badge>
+            <Badge tone={priorityTone(issue.priority)}>{issue.priority}</Badge>
+            <Badge tone="neutral">{issue.category}</Badge>
+          </>
+        }
+      />
 
       <ErrorBanner error={updateAction.error} />
       <ErrorBanner error={assignAction.error} />
       <ErrorBanner error={statusAction.error} />
       <ErrorBanner error={deleteAction.error} />
-      {message && (
-        <div
-          role="status"
-          className="mb-4 rounded-control border border-success/20 bg-success/5 px-3 py-2 text-sm text-success"
-        >
-          {message}
+      <StatusBanner>{message}</StatusBanner>
+
+      <div className={`grid gap-6 ${canManage ? 'lg:grid-cols-3' : ''}`}>
+        <div className={canManage ? 'lg:col-span-2' : ''}>
+          <section className="rounded-panel border border-line bg-surface p-5 shadow-subtle">
+            <h2 className="font-display text-base font-semibold text-ink">Details</h2>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-secondary">
+              {issue.description}
+            </p>
+            <dl className="mt-5 grid gap-3 border-t border-line pt-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wider text-muted">
+                  Reporter
+                </dt>
+                <dd className="mt-0.5 text-ink">{issue.reporter?.name || issue.reporterId}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wider text-muted">
+                  Assigned technician
+                </dt>
+                <dd className="mt-0.5 text-ink">
+                  {issue.assignedTechnician?.name || issue.assignedTechnicianId || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wider text-muted">
+                  Location
+                </dt>
+                <dd className="mt-0.5 text-secondary">{issue.location || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wider text-muted">
+                  Due date
+                </dt>
+                <dd className="mt-0.5 text-secondary">
+                  {issue.dueDate ? new Date(issue.dueDate).toLocaleDateString() : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wider text-muted">Created</dt>
+                <dd className="mt-0.5 text-secondary">
+                  {new Date(issue.createdAt).toLocaleString()}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wider text-muted">Updated</dt>
+                <dd className="mt-0.5 text-secondary">
+                  {new Date(issue.updatedAt).toLocaleString()}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <CommentSection organizationId={organizationId} issueId={issueId} scope="organization" />
+          <ActivityTimeline
+            organizationId={organizationId}
+            issueId={issueId}
+            scope="organization"
+          />
         </div>
-      )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-panel border border-line bg-surface p-5">
-          <h2 className="font-display text-base font-semibold text-ink">Details</h2>
-          <dl className="mt-4 space-y-3 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Reporter</dt>
-              <dd className="text-secondary">{issue.reporter?.name || issue.reporterId}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Assigned technician</dt>
-              <dd className="text-secondary">
-                {issue.assignedTechnician?.name || issue.assignedTechnicianId || '—'}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Location</dt>
-              <dd className="text-secondary">{issue.location || '—'}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Due date</dt>
-              <dd className="text-secondary">
-                {issue.dueDate ? new Date(issue.dueDate).toLocaleDateString() : '—'}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Created</dt>
-              <dd className="text-secondary">{new Date(issue.createdAt).toLocaleString()}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted">Updated</dt>
-              <dd className="text-secondary">{new Date(issue.updatedAt).toLocaleString()}</dd>
-            </div>
-          </dl>
-          <p className="mt-4 text-sm text-secondary">{issue.description}</p>
-        </section>
-
-        {can('manageIssues') && (
-          <div className="space-y-6">
-            <section className="rounded-panel border border-line bg-surface p-5">
-              <h2 className="font-display text-base font-semibold text-ink">Issue settings</h2>
-              <form onSubmit={handleUpdate} className="mt-4 space-y-4">
-                <label className="block">
-                  <span className="mb-1 block text-sm font-medium text-secondary">Category</span>
-                  <select
-                    aria-label="Category"
-                    value={category}
-                    onChange={(event) => setCategory(event.target.value)}
-                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-                  >
-                    {ISSUE_CATEGORIES.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-sm font-medium text-secondary">Priority</span>
-                  <select
-                    aria-label="Priority"
-                    value={priority}
-                    onChange={(event) => setPriority(event.target.value)}
-                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-                  >
-                    {ISSUE_PRIORITIES.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Button type="submit" disabled={updateAction.state === 'loading'}>
-                  {updateAction.state === 'loading' ? 'Saving…' : 'Save changes'}
-                </Button>
-              </form>
-            </section>
-
-            <section className="rounded-panel border border-line bg-surface p-5">
-              <h2 className="font-display text-base font-semibold text-ink">Assignment</h2>
-              <form onSubmit={handleAssign} className="mt-4 space-y-4">
-                <label className="block">
-                  <span className="mb-1 block text-sm font-medium text-secondary">
-                    Verified technician
-                  </span>
-                  <select
-                    aria-label="Technician"
-                    value={technicianId}
-                    onChange={(event) => setTechnicianId(event.target.value)}
-                    className="w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink"
-                  >
-                    <option value="">Select a technician</option>
-                    {technicians.map((technician) => (
-                      <option key={technician.id} value={technician.id}>
-                        {technician.user?.name || 'Technician'} ({technician.id})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Button type="submit" disabled={!technicianId || assignAction.state === 'loading'}>
-                  {assignAction.state === 'loading' ? 'Assigning…' : 'Assign / reassign'}
-                </Button>
-              </form>
-            </section>
-
-            <section className="rounded-panel border border-line bg-surface p-5">
+        {canManage && (
+          <div className="space-y-5">
+            <section className="rounded-panel border border-line bg-surface p-5 shadow-subtle">
               <h2 className="font-display text-base font-semibold text-ink">Status</h2>
               <p className="mt-1 text-sm text-muted">Allowed next steps from {issue.status}.</p>
               {isReopen && (
@@ -302,6 +252,7 @@ export default function IssueDetailPage() {
                 {nextStatuses.map((next) => (
                   <Button
                     key={next}
+                    size="sm"
                     disabled={statusAction.state === 'loading'}
                     onClick={() => handleStatus(next)}
                   >
@@ -311,8 +262,65 @@ export default function IssueDetailPage() {
               </div>
             </section>
 
+            <section className="rounded-panel border border-line bg-surface p-5 shadow-subtle">
+              <h2 className="font-display text-base font-semibold text-ink">Assignment</h2>
+              <form onSubmit={handleAssign} className="mt-4 space-y-4">
+                <Select
+                  label="Verified technician"
+                  ariaLabel="Technician"
+                  value={technicianId}
+                  onChange={(event) => setTechnicianId(event.target.value)}
+                >
+                  <option value="">Select a technician</option>
+                  {technicians.map((technician) => (
+                    <option key={technician.id} value={technician.id}>
+                      {technician.user?.name || 'Technician'} ({technician.id})
+                    </option>
+                  ))}
+                </Select>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!technicianId || assignAction.state === 'loading'}
+                >
+                  {assignAction.state === 'loading' ? 'Assigning…' : 'Assign / reassign'}
+                </Button>
+              </form>
+            </section>
+
+            <section className="rounded-panel border border-line bg-surface p-5 shadow-subtle">
+              <h2 className="font-display text-base font-semibold text-ink">Issue settings</h2>
+              <form onSubmit={handleUpdate} className="mt-4 space-y-4">
+                <Select
+                  label="Category"
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                >
+                  {ISSUE_CATEGORIES.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  label="Priority"
+                  value={priority}
+                  onChange={(event) => setPriority(event.target.value)}
+                >
+                  {ISSUE_PRIORITIES.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </Select>
+                <Button type="submit" size="sm" disabled={updateAction.state === 'loading'}>
+                  {updateAction.state === 'loading' ? 'Saving…' : 'Save changes'}
+                </Button>
+              </form>
+            </section>
+
             {can('deleteIssue') && (
-              <section className="rounded-panel border border-danger/30 bg-surface p-5">
+              <section className="rounded-panel border border-danger/30 bg-surface p-5 shadow-subtle">
                 <h2 className="font-display text-base font-semibold text-ink">Danger zone</h2>
                 <p className="mt-1 text-sm text-muted">
                   Delete this issue to move it to the organization Recycle Bin.
@@ -320,6 +328,7 @@ export default function IssueDetailPage() {
                 <div className="mt-4">
                   <Button
                     variant="danger"
+                    size="sm"
                     disabled={deleteAction.state === 'loading'}
                     onClick={() => setConfirm({ type: 'delete' })}
                   >
@@ -331,9 +340,6 @@ export default function IssueDetailPage() {
           </div>
         )}
       </div>
-
-      <CommentSection organizationId={organizationId} issueId={issueId} scope="organization" />
-      <ActivityTimeline organizationId={organizationId} issueId={issueId} scope="organization" />
 
       {confirm?.type === 'assign' && (
         <ConfirmDialog

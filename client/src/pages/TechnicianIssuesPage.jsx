@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import * as issueApi from '../services/issueApi';
 import { statusTone, priorityTone } from '../utils/issuePresentation';
+import PageHeader from '../components/ui/PageHeader';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
@@ -67,12 +68,10 @@ export default function TechnicianIssuesPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="font-display text-2xl font-semibold text-ink">My assigned issues</h1>
-        <p className="mt-1 text-sm text-muted">
-          Issues assigned to your global technician profile.
-        </p>
-      </div>
+      <PageHeader
+        title="My assigned issues"
+        description="Issues assigned to your global technician profile."
+      />
 
       <ErrorBanner error={listAction.error} onRetry={() => load(page)} />
       <ErrorBanner error={detailAction.error} />
@@ -87,24 +86,24 @@ export default function TechnicianIssuesPage() {
       )}
 
       {issues.length > 0 && (
-        <div className="overflow-hidden rounded-panel border border-line bg-surface">
+        <div className="overflow-hidden rounded-panel border border-line bg-surface shadow-subtle">
           {issues.map((issue) => (
             <div
               key={issue.id}
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 transition-colors last:border-b-0 hover:bg-canvas/40"
             >
               <div>
                 <p className="font-medium text-ink">
                   #{issue.issueNumber} {issue.title}
                 </p>
-                <p className="text-xs text-muted">
+                <p className="mt-0.5 text-xs text-muted">
                   {issue.organization?.name || 'Organization'} · {issue.category}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone={priorityTone(issue.priority)}>{issue.priority}</Badge>
                 <Badge tone={statusTone(issue.status)}>{issue.status}</Badge>
-                <Button variant="secondary" onClick={() => open(issue.id)}>
+                <Button variant="secondary" size="sm" onClick={() => open(issue.id)}>
                   View
                 </Button>
               </div>
@@ -121,6 +120,7 @@ export default function TechnicianIssuesPage() {
           <div className="flex gap-2">
             <Button
               variant="secondary"
+              size="sm"
               disabled={page <= 1 || listAction.state === 'loading'}
               onClick={() => load(page - 1)}
             >
@@ -128,6 +128,7 @@ export default function TechnicianIssuesPage() {
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               disabled={page >= totalPages || listAction.state === 'loading'}
               onClick={() => load(page + 1)}
             >
@@ -138,14 +139,16 @@ export default function TechnicianIssuesPage() {
       )}
 
       {selected && (
-        <Modal title={`Issue #${selected.issueNumber}`} onClose={() => setSelected(null)}>
+        <Modal title={`Issue #${selected.issueNumber}`} size="xl" onClose={() => setSelected(null)}>
           <h3 className="font-display text-base font-semibold text-ink">{selected.title}</h3>
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge tone={statusTone(selected.status)}>{selected.status}</Badge>
             <Badge tone={priorityTone(selected.priority)}>{selected.priority}</Badge>
             <Badge tone="neutral">{selected.category}</Badge>
           </div>
-          <p className="mt-3 text-sm text-secondary">{selected.description}</p>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-secondary">
+            {selected.description}
+          </p>
           <p className="mt-3 text-xs text-muted">
             Reporter: {selected.reporter?.name || selected.reporterId} · Location:{' '}
             {selected.location || '—'}
@@ -156,7 +159,7 @@ export default function TechnicianIssuesPage() {
           </p>
           <CommentSection issueId={selected.id} scope="technician" />
           <ActivityTimeline issueId={selected.id} scope="technician" />
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-5 flex justify-end gap-2 border-t border-line pt-4">
             {selected.status === 'IN_PROGRESS' && (
               <Button
                 disabled={statusAction.state === 'loading'}
@@ -177,6 +180,7 @@ export default function TechnicianIssuesPage() {
           title="Mark issue resolved"
           message="Mark this assigned issue as RESOLVED? An Owner or Admin will close it later."
           confirmLabel="Mark resolved"
+          variant="primary"
           busy={statusAction.state === 'loading'}
           onCancel={() => setShowResolveConfirm(false)}
           onConfirm={markResolved}
