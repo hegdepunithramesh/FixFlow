@@ -654,7 +654,3 @@ The following capabilities are planned and are not currently implemented:
 - Additional workflow automation.
 
 These items should not be interpreted as currently available application features.
-
-## License
-
-Add the appropriate license information before making the repository public.
