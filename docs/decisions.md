@@ -1,6 +1,6 @@
 # Architecture Decision Register
 
-This is the permanent decision register for FixFlow through Phase 3 Batches 1–8. Source and tests are authoritative for implemented behavior. Each decision has a stable ID: `D-xx` for implemented decisions and `P-xx` for approved planned decisions. `D-54` (mandatory Reporter organization selection) is implemented. Full rationale is in `docs/architecture.md`; endpoint contracts are in `docs/api.md`.
+This is the permanent decision register for FixFlow through Phase 5 Batch 5.2. Source and tests are authoritative for implemented behavior. Each decision has a stable ID: `D-xx` for implemented decisions and `P-xx` for approved planned decisions. `D-54` (mandatory Reporter organization selection), `D-60`–`D-63` (issue comments) and `D-64`–`D-66` (activity timeline) are implemented. Full rationale is in `docs/architecture.md`; endpoint contracts are in `docs/api.md`.
 
 ## Implemented defaults and decisions
 
@@ -88,6 +88,19 @@ This is the permanent decision register for FixFlow through Phase 3 Batches 1–
 
 - `D-59` — **Issue search, filters and technician status.** Organization issue lists support validated `q`, status, priority, category, assigned technician and unassigned filters with pagination; frontend filters are persisted in the URL. An assigned technician may mark only their own `IN_PROGRESS` issue `RESOLVED`; no other transition or issue access is granted. Reassignment and closing require UI confirmation.
 
+## Phase 5 — Batch 5.1: Issue comments (implemented)
+
+- `D-60` — **Comment model and validation.** `IssueComment` stores organizationId, issueId, authorId, a display-only `authorRole`, trimmed `content`, `editedAt` and timestamps. Content is validated with Zod strict objects to 1–2000 characters, rejecting empty/whitespace-only values and client-supplied identity or scope fields. Indexes cover organization + issue + createdAt, issue + createdAt and organization + createdAt. No attachments are added in this batch.
+- `D-61` — **Comment permissions.** Owners/Admins may view and add comments on all organization issues; Reporters only on issues they reported; Technicians only on issues assigned to their global profile and without any Membership. Every operation re-validates issue access. Identity comes from the authenticated user, ownership checks use `authorId`, and `authorRole` is display-only and never an authorization input. Platform Super Admins gain no automatic discussion access.
+- `D-62` — **Comment endpoints and error handling.** Organization members use `/api/organizations/:organizationId/issues/:issueId/comments[/:commentId]`; technicians use `/api/technician/issues/:issueId/comments[/:commentId]`. Listing is paginated and oldest-first; create returns 201, update/delete return 200, and the existing error envelope is used with 400 validation, 401 unauthenticated, 403 forbidden/not-own and 404 for missing issues/comments. Cross-organization and cross-issue comment IDs are not accessible.
+- `D-63` — **Frontend discussion UI.** A shared `CommentSection` is rendered in `IssueDetailPage` and in the technician assigned-issue detail view. It shows author, content, timestamp and edited state, supports add/edit/delete with confirmation, limits content length, blocks duplicate submits, exposes actions only to the author, preserves typed content on failure and maps API errors to clear user-facing messages. The activity timeline, notifications, attachments and redesign are outside this batch (`D-64`–`D-66` add only the timeline).
+
+## Phase 5 — Batch 5.2: Activity timeline (implemented)
+
+- `D-64` — **History data source.** The timeline reads the existing embedded `Issue.statusHistory` and `Issue.assignmentHistory` arrays; no new model, collection, generic audit log or duplicate write path is introduced. Both arrays are projected into one oldest-first timeline with deterministic tie-breaking, and actor/technician display names are resolved only for the requested page with bounded lookups and ID fallbacks.
+- `D-65` — **Activity access rules.** `GET /api/organizations/:organizationId/issues/:issueId/activities` and `GET /api/technician/issues/:issueId/activities` reuse the comment authorization pipelines: Owners/Admins read any organization issue, Reporters only their own issues, Technicians only assigned issues without Membership, and Platform Super Admins gain no automatic access. Identity comes from the authenticated context; client-supplied actor IDs or roles are never used. Organization isolation, missing/deleted issues and invalid pagination use the existing error envelope.
+- `D-66` — **Frontend timeline.** A read-only `ActivityTimeline` is rendered in `IssueDetailPage` and in the technician assigned-issue detail view without changing the comments section. It distinguishes status and assignment entries, shows actor, timestamp and previous/new values, supports load-more pagination, loading/empty states and friendly errors with retry, and never fabricates local entries.
+
 ## Planned decisions — future phases (not implemented)
 
 | ID     | Decision                                | Planned default                                                                                                                 |
@@ -104,7 +117,7 @@ This is the permanent decision register for FixFlow through Phase 3 Batches 1–
 | `P-10` | Email provider                          | Resend behind `config/emailProvider.js`; swappable in one file (not yet present)                                                |
 | `P-11` | Outbox processor                        | Render Cron Job calling a secret-guarded endpoint; no Redis and no separate worker service                                      |
 | `P-12` | Invitation token in outbox              | Encrypted in outbox payload, redacted from logs, cleared after successful delivery                                              |
-| `P-13` | WorkAssignment, comments, notifications | Planned future scope; no endpoints, models or logic exist yet                                                                   |
+| `P-13` | WorkAssignment, notifications           | Planned future scope; issue comments are now implemented by `D-60`–`D-63` (`IssueComment` model, endpoints and UI)              |
 | `P-14` | OTP, email verification, password reset | Deferred stretch features; no placeholder fields or disabled checks exist                                                       |
 
 `P-01` concerns issue-level technician visibility only; it does not change the implemented global technician directory rule in `D-50`.

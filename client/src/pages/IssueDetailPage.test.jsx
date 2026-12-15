@@ -65,6 +65,23 @@ vi.mock('../services/technicianApi', () => ({
   requestReverification: vi.fn(),
 }));
 
+vi.mock('../services/commentApi', () => ({
+  MAX_COMMENT_LENGTH: 2000,
+  list: vi.fn(async () => ({ items: [], page: 1, limit: 20, total: 0, totalPages: 0 })),
+  create: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  listAssigned: vi.fn(),
+  createAssigned: vi.fn(),
+  updateAssigned: vi.fn(),
+  removeAssigned: vi.fn(),
+}));
+
+vi.mock('../services/activityApi', () => ({
+  list: vi.fn(async () => ({ items: [], page: 1, limit: 20, total: 0, totalPages: 0 })),
+  listAssigned: vi.fn(),
+}));
+
 function renderPage() {
   return renderWithProviders(
     <Routes>
@@ -125,6 +142,8 @@ describe('IssueDetailPage', () => {
     expect(screen.getByRole('heading', { name: 'Issue settings' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Assignment' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Status' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Discussion' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Activity' })).toBeVisible();
   });
 
   it('allows an Owner to apply a valid status transition', async () => {

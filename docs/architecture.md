@@ -2,7 +2,7 @@
 
 This is the long-term technical reference for FixFlow. It distinguishes two states:
 
-- **Implemented** — supported by the current backend source and tests (Phase 3 Batches 1–10 plus Phase 4 Batch 4.1), including mandatory Reporter organization selection and core Issue Management.
+- **Implemented** — supported by the current backend source and tests (Phase 3 Batches 1–10, Phase 4 Batch 4.1 and Phase 5 Batches 5.1–5.2), including mandatory Reporter organization selection, core Issue Management, secure issue comments and the issue activity timeline.
 - **Planned** — future-phase work with no implemented endpoints, models or logic.
 
 Source and tests are authoritative for implemented behavior. Detailed decisions are in `docs/decisions.md`; endpoint contracts are in `docs/api.md`.
@@ -101,7 +101,7 @@ Organization-scoped requests run `authenticate → organizationContext → requi
 
 ## Model inventory (verified against `server/src/models`)
 
-All 12 models use Mongoose's default pluralized collection names (no explicit collection argument).
+All 13 models use Mongoose's default pluralized collection names (no explicit collection argument).
 
 | Model                  | Responsibility                                          | Key relationships / details                                                                                                                |
 | ---------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -117,12 +117,13 @@ All 12 models use Mongoose's default pluralized collection names (no explicit co
 | `RefreshToken`         | Hashed opaque refresh token and family/rotation state   | `userId`, `tokenHash`, `familyId`, `parentId`, `replacedBy`, lease fields, `purgeAt` TTL                                                   |
 | `RefreshTokenDelivery` | AES-256-GCM envelope for crash-recoverable rotation     | `parentId`/`successorId` → RefreshToken, `familyId`, key/iv/authTag/ciphertext, `purgeAt` TTL                                              |
 | `Issue`                | Organization-scoped issue record                        | `organizationId` → Organization, `reporterId` → User, `assignedTechnicianId` → TechnicianProfile; unique org-scoped `issueNumber`          |
+| `IssueComment`         | Organization- and issue-scoped discussion message       | `organizationId` → Organization, `issueId` → Issue, `authorId` → User; display-only `authorRole`, `editedAt`; no attachments in Batch 5.1  |
 
 ## Phase 4 — Core Issue Management (implemented)
 
 ### Issue model
 
-`Issue` is organization-scoped: every document carries `organizationId`, `issueNumber`, `title`, `description`, `category`, `priority`, `status`, `reporterId`, `assignedTechnicianId` (a `TechnicianProfile` reference), optional `dueDate` and `location`, `resolvedAt`, `closedAt`, and internal `statusHistory` / `assignmentHistory` arrays for a future Phase 5 activity timeline. No organization role is duplicated on the issue.
+`Issue` is organization-scoped: every document carries `organizationId`, `issueNumber`, `title`, `description`, `category`, `priority`, `status`, `reporterId`, `assignedTechnicianId` (a `TechnicianProfile` reference), optional `dueDate` and `location`, `resolvedAt`, `closedAt`, and internal `statusHistory` / `assignmentHistory` arrays that are the single source for the Batch 5.2 activity timeline. No organization role is duplicated on the issue.
 
 Controlled enums: categories `ELECTRICAL`, `PLUMBING`, `NETWORK`, `MAINTENANCE`, `CLEANING`, `SECURITY`, `OTHER`; priorities `LOW`, `MEDIUM`, `HIGH`, `URGENT`; statuses `OPEN`, `ACKNOWLEDGED`, `IN_PROGRESS`, `ON_HOLD`, `RESOLVED`, `CLOSED`. `issueNumber` is unique per organization (`{ organizationId, issueNumber }` unique index); supporting indexes cover organization + status, reporter, assigned technician, category and priority. All list queries are paginated.
 
@@ -139,7 +140,7 @@ Issue routes reuse `authenticate → organizationContext → requireRoles`; tech
 
 ### Assignment and lifecycle
 
-Assignment and reassignment are Owner/Admin-only. At assignment time the backend verifies that the `TechnicianProfile` exists, is `VERIFIED` and is `AVAILABLE`; otherwise the request fails with `TECHNICIAN_NOT_ELIGIBLE`. A `VERIFIED` profile alone never grants organization access. Each assignment writes an internal `assignmentHistory` entry (actor, previous technician, action, timestamp) for later Phase 5 exposure.
+Assignment and reassignment are Owner/Admin-only. At assignment time the backend verifies that the `TechnicianProfile` exists, is `VERIFIED` and is `AVAILABLE`; otherwise the request fails with `TECHNICIAN_NOT_ELIGIBLE`. A `VERIFIED` profile alone never grants organization access. Each assignment writes an internal `assignmentHistory` entry (actor, previous technician, action, timestamp), which the Batch 5.2 timeline exposes without creating duplicate records.
 
 Status transitions are validated on the backend: `OPEN → ACKNOWLEDGED → IN_PROGRESS → ON_HOLD → IN_PROGRESS → RESOLVED → CLOSED`. Reopen is `RESOLVED → IN_PROGRESS` and `CLOSED → IN_PROGRESS`, Owner/Admin-only, with an optional reason; assignee is retained. Invalid transitions return `INVALID_STATUS_TRANSITION`. `resolvedAt` is set on `RESOLVED` and cleared on reopen; `closedAt` is set on `CLOSED` and cleared on reopen. Every change is recorded in `statusHistory`.
 
@@ -147,10 +148,51 @@ An assigned technician may also mark their own `IN_PROGRESS` issue `RESOLVED` th
 
 The frontend provides an issue list with search (issue number/title), status/priority/category/assignment filters, URL-persisted filter state, clear-filters and pagination; a create form; and a detail page with full issue information, permission-based assignment, category/priority editing and status actions. Reassignment and closing require confirmation. The technician assigned-issues view supports the resolve transition with confirmation.
 
+## Phase 5 — Batch 5.1: Issue comments (implemented)
+
+### Comment model
+
+`IssueComment` stores `organizationId` → Organization, `issueId` → Issue, `authorId` → User, a display-only `authorRole` snapshot, `content`, `editedAt` and the standard `createdAt`/`updatedAt`. Every comment is created only after the backend resolves and authorizes the issue, so a comment can never be orphaned or placed in an organization other than the issue's own. Indexes cover `{ organizationId, issueId, createdAt }`, `{ issueId, createdAt }` and `{ organizationId, createdAt }` and are verified by `config/indexes.js`. No attachments are stored in this batch.
+
+`authorRole` is captured server-side for historical display only (for example, to show that a message came from a technician). It is **never** used for authorization: ownership checks use `authorId`, and issue access is derived from the authenticated user's active membership or technician assignment.
+
+Validation uses Zod strict objects with a trimmed content length of 1–2000 characters; whitespace-only comments are rejected. Client-supplied `authorId`, `authorRole`, `issueId` or `organizationId` fields are rejected as mass assignment.
+
+### Permissions
+
+Every operation re-validates issue access before touching a comment:
+
+- `OWNER` / `ADMIN` — view and add comments on any issue in their organization; edit/delete only their own comments.
+- `REPORTER` — view and add comments only on issues they reported; edit/delete only their own comments.
+- `TECHNICIAN` — view, add, edit and delete their own comments only on issues assigned to their global `TechnicianProfile`; no organization Membership is required and organization-scoped comment routes return 403 for technicians.
+- `SUPER_ADMIN` — no automatic access to organization discussions; the normal membership/assignment rules apply and a PlatformAdmin without membership gets 403.
+
+Comment listing is paginated (`page`, `limit`) and ordered oldest-first (`createdAt`, `_id`). Missing or deleted issues return 404, a missing comment in the issue returns 404, and editing/deleting another author's comment returns 403. Identity and scope always come from the authenticated server context, never from the request body.
+
+Comment routes reuse the two existing authorization pipelines: organization members use `authenticate → organizationContext → requireRoles`, and technicians use `authenticate → requireTechnicianProfile` with per-issue assignment checks in the service.
+
+### Frontend
+
+A shared `CommentSection` component is integrated into `IssueDetailPage` for organization members and into the assigned-issue detail view in `TechnicianIssuesPage` for technicians. It shows author name, content, timestamp and an edited indicator with clear separation between comments, supports adding, inline editing and confirmed deletion, hides actions for other authors, enforces the character limit with validation feedback, shows loading/empty states, and maps API failures (validation, forbidden, missing issue, network, server, expired session) to user-facing messages. Typed content is preserved when an operation fails, and duplicate submissions are blocked while a write is in flight.
+
+## Phase 5 — Batch 5.2: Activity timeline (implemented)
+
+### History data source
+
+The timeline has **no new collection and no new write path**. It reads only the existing embedded `statusHistory` (`fromStatus`, `status`, `actorId`, `reason`, `at`) and `assignmentHistory` (`previousTechnicianId`, `technicianId`, `action`, `actorId`, `at`) arrays on `Issue`. The service projects both arrays into one list, sorts it oldest-first by `at` with deterministic tie-breaking, paginates the result and resolves actor/technician display names with two bounded lookups (only for the requested page). Deleted or renamed users/technicians fall back to their stored IDs. Because the arrays are unchanged, no duplicate activity records can be created by reading the timeline.
+
+### Access rules and endpoints
+
+`GET /api/organizations/:organizationId/issues/:issueId/activities` and `GET /api/technician/issues/:issueId/activities` reuse the same server-side authorization as comments: organization members use `authenticate → organizationContext → requireRoles`; technicians use `authenticate → requireTechnicianProfile` plus a per-issue assignment check. Owners/Admins may read activity for any organization issue, Reporters only for issues they reported, and Technicians only for issues assigned to their profile. Super Admins and other non-members get 403; cross-organization issue IDs get 404; missing/deleted issues get 404. Query strings accept only validated `page` and `limit`.
+
+### Frontend
+
+A read-only `ActivityTimeline` component is rendered in `IssueDetailPage` and in the technician assigned-issue detail view, alongside (not replacing) the comments section. Status changes and assignment changes use distinct labels and styling, show the actor name and a human-readable timestamp, and display `from → to` values (statuses, or previous/new technician with `Unassigned` where applicable) plus an optional status reason. It provides loading and empty states, load-more pagination, and friendly error messages with retry; it never synthesizes local entries from current issue state, so entries are not duplicated.
+
 ## Test infrastructure
 
 Integration tests use `MongoMemoryReplSet` from `mongodb-memory-server` (v12) via `server/tests/helpers/testDb.js`: a **one-node replica set with the WiredTiger storage engine** (MongoDB 8.0.4), not a standalone mongod. A static `os` runtime adapter keeps the MongoDB client-metadata handshake valid under Jest. Because it is a replica set, real multi-document transactions are supported: `tests/integration/transaction.test.js` verifies commit and rollback, and the Phase 3 suites exercise registration, organizations, discovery/join, membership, admin join requests, invitations, technicians, platform admins, audit and JWT/`/me` behavior against it. `npm run verify:transactions --workspace server` independently verifies that the configured `MONGODB_URI` supports commit and rollback.
 
 ## Planned — not implemented
 
-Core Issue Management (creation, organization-scoped access, assignment, status transitions and the essential UI) is implemented in Phase 4 Batch 4.1. Still planned with no implemented endpoints, models or logic: issue delete/restore and recycle bin, upvotes, mandatory resolution notes, technician creation of issues and visibility of unassigned issues, WorkAssignment, the Phase 5 activity timeline UI, comments, notifications, attachments, analytics, and an email provider/outbox processor. OTP generation/verification, email verification during registration and forgot/reset-password flows are also planned. Their approved defaults are recorded in `docs/decisions.md` under **Planned decisions**.
+Core Issue Management (creation, organization-scoped access, assignment, status transitions and the essential UI) is implemented in Phase 4 Batch 4.1; issue comments in Phase 5 Batch 5.1; and the issue activity timeline in Phase 5 Batch 5.2. Still planned with no implemented endpoints, models or logic: issue delete/restore and recycle bin, upvotes, mandatory resolution notes, technician creation of issues and visibility of unassigned issues, WorkAssignment, notifications, attachments, analytics, and an email provider/outbox processor. OTP generation/verification, email verification during registration and forgot/reset-password flows are also planned. Their approved defaults are recorded in `docs/decisions.md` under **Planned decisions**.

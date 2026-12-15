@@ -54,6 +54,23 @@ vi.mock('../services/issueApi', () => ({
   changeAssignedStatus: vi.fn(),
 }));
 
+vi.mock('../services/commentApi', () => ({
+  MAX_COMMENT_LENGTH: 2000,
+  list: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  listAssigned: vi.fn(async () => ({ items: [], page: 1, limit: 20, total: 0, totalPages: 0 })),
+  createAssigned: vi.fn(),
+  updateAssigned: vi.fn(),
+  removeAssigned: vi.fn(),
+}));
+
+vi.mock('../services/activityApi', () => ({
+  list: vi.fn(),
+  listAssigned: vi.fn(async () => ({ items: [], page: 1, limit: 20, total: 0, totalPages: 0 })),
+}));
+
 const issue = {
   id: 'issue-1',
   organizationId: 'org-1',
@@ -111,6 +128,8 @@ describe('TechnicianIssuesPage', () => {
     expect(await screen.findByRole('dialog')).toBeVisible();
     await waitFor(() => expect(issueApi.getAssigned).toHaveBeenCalledWith('issue-1'));
     expect(screen.getByText('A socket in the lab has faulty wiring.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Discussion' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Activity' })).toBeVisible();
   });
 
   it('shows list errors with retry', async () => {

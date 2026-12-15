@@ -12,6 +12,8 @@ import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
 import ErrorBanner from '../components/ui/ErrorBanner';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
+import CommentSection from '../components/CommentSection';
+import ActivityTimeline from '../components/ActivityTimeline';
 
 export default function IssueDetailPage() {
   const { organizationId, issueId } = useParams();
@@ -287,6 +289,9 @@ export default function IssueDetailPage() {
           </div>
         )}
       </div>
+
+      <CommentSection organizationId={organizationId} issueId={issueId} scope="organization" />
+      <ActivityTimeline organizationId={organizationId} issueId={issueId} scope="organization" />
 
       {confirm?.type === 'assign' && (
         <ConfirmDialog
