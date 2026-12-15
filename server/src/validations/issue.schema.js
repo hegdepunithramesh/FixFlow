@@ -50,6 +50,9 @@ const technicianListIssuesQuerySchema = paginationSchema.extend({
   status: z.enum(ISSUE_STATUSES).optional(),
 });
 
+/** Recycle Bin listing is read-only and only accepts validated pagination. */
+const listRecycleBinQuerySchema = paginationSchema;
+
 /** Assigned technicians may only mark an in-progress assigned issue RESOLVED. */
 const technicianChangeStatusSchema = z.strictObject({
   status: z.literal('RESOLVED'),
@@ -69,6 +72,7 @@ module.exports = {
   changeStatusSchema,
   listIssuesQuerySchema,
   technicianListIssuesQuerySchema,
+  listRecycleBinQuerySchema,
   technicianChangeStatusSchema,
   organizationIdParamSchema,
   issueIdParamSchema,

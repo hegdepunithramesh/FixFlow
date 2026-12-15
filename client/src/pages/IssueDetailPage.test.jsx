@@ -53,6 +53,8 @@ vi.mock('../services/issueApi', () => ({
   update: vi.fn(),
   assign: vi.fn(),
   changeStatus: vi.fn(),
+  softDelete: vi.fn(),
+  listDeleted: vi.fn(),
   listAssigned: vi.fn(),
   getAssigned: vi.fn(),
 }));
@@ -85,6 +87,7 @@ vi.mock('../services/activityApi', () => ({
 function renderPage() {
   return renderWithProviders(
     <Routes>
+      <Route path="/organizations/:organizationId/issues" element={<div>Issues list</div>} />
       <Route path="/organizations/:organizationId/issues/:issueId" element={<IssueDetailPage />} />
     </Routes>,
     { route: '/organizations/org-1/issues/issue-1' },
@@ -117,6 +120,11 @@ beforeEach(() => {
   issueApi.update.mockResolvedValue(issue);
   issueApi.assign.mockResolvedValue({ ...issue, assignedTechnicianId: 'tech-1' });
   issueApi.changeStatus.mockResolvedValue({ ...issue, status: 'ACKNOWLEDGED' });
+  issueApi.softDelete.mockResolvedValue({
+    id: 'issue-1',
+    issueNumber: 7,
+    deletedAt: new Date().toISOString(),
+  });
   technicianApi.directory.mockResolvedValue({
     items: [
       {
@@ -219,5 +227,42 @@ describe('IssueDetailPage', () => {
     await waitFor(() =>
       expect(issueApi.changeStatus).toHaveBeenCalledWith('org-1', 'issue-1', 'CLOSED', ''),
     );
+  });
+
+  it('shows the delete action to an Owner but not to a Reporter', async () => {
+    const ownerView = renderPage();
+    expect(await screen.findByRole('heading', { name: 'Danger zone' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Delete issue' })).toBeVisible();
+    ownerView.unmount();
+
+    capabilityRole.value = 'REPORTER';
+    renderPage();
+    await screen.findByText(/#7 Leaking tap/);
+    expect(screen.queryByRole('heading', { name: 'Danger zone' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete issue' })).not.toBeInTheDocument();
+  });
+
+  it('confirms deletion and navigates away after a successful soft delete', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete issue' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Delete issue' })).toBeVisible();
+    expect(issueApi.softDelete).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Recycle Bin' }));
+    await waitFor(() => expect(issueApi.softDelete).toHaveBeenCalledWith('org-1', 'issue-1'));
+    expect(await screen.findByText('Issues list')).toBeVisible();
+  });
+
+  it('shows an error and stays on the issue when deletion fails', async () => {
+    issueApi.softDelete.mockRejectedValueOnce({ code: 'FORBIDDEN', message: 'Forbidden' });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete issue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Recycle Bin' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You do not have permission to perform this action.',
+    );
+    expect(screen.queryByText('Issues list')).not.toBeInTheDocument();
   });
 });

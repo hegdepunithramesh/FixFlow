@@ -19,6 +19,7 @@ async function resolveAccessibleIssue(context, issueId, actorId) {
     const issue = await Issue.findOne({
       _id: issueId,
       assignedTechnicianId: technicianProfile._id,
+      deletedAt: null,
     });
     if (!issue) {
       throw new AppError(404, 'NOT_FOUND', 'Assigned issue not found');
@@ -31,6 +32,7 @@ async function resolveAccessibleIssue(context, issueId, actorId) {
     const issue = await Issue.findOne({
       _id: issueId,
       organizationId: organizationContext.organization._id,
+      deletedAt: null,
     });
     if (!issue) {
       throw new AppError(404, 'NOT_FOUND', 'Issue not found');

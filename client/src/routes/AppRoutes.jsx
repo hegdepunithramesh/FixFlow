@@ -15,6 +15,7 @@ import PlatformAdminPage from '../pages/PlatformAdminPage';
 import PlatformAdminRoute from './PlatformAdminRoute';
 import IssuesPage from '../pages/IssuesPage';
 import IssueDetailPage from '../pages/IssueDetailPage';
+import RecycleBinPage from '../pages/RecycleBinPage';
 import TechnicianIssuesPage from '../pages/TechnicianIssuesPage';
 import NotFoundPage from '../pages/NotFoundPage';
 
@@ -40,6 +41,7 @@ export default function AppRoutes() {
           element={<OrganizationSettingsPage />}
         />
         <Route path="/organizations/:organizationId/issues" element={<IssuesPage />} />
+        <Route path="/organizations/:organizationId/recycle-bin" element={<RecycleBinPage />} />
         <Route
           path="/organizations/:organizationId/issues/:issueId"
           element={<IssueDetailPage />}

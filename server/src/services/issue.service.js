@@ -1,5 +1,7 @@
 const Issue = require('../models/issue.model');
 const TechnicianProfile = require('../models/technicianProfile.model');
+const IssueComment = require('../models/issueComment.model');
+const Organization = require('../models/organization.model');
 const { AppError } = require('../utils/AppError');
 const { assertOrganizationRole } = require('../utils/assertOrganizationRole');
 const { withTransaction } = require('../utils/withTransaction');
@@ -63,8 +65,23 @@ function toIssueView(issue) {
   };
 }
 
+/** Compact view for the Recycle Bin; normal issue views never expose deletion metadata. */
+function toDeletedIssueView(issue) {
+  const deletedBy = issue.populated('deletedBy') ? issue.deletedBy : null;
+
+  return {
+    id: issue._id.toString(),
+    organizationId: issue.organizationId.toString(),
+    issueNumber: issue.issueNumber,
+    title: issue.title,
+    deletedAt: issue.deletedAt,
+    deletedBy: (deletedBy?._id ?? issue.deletedBy)?.toString() ?? null,
+    deletedByUser: deletedBy ? { id: deletedBy._id.toString(), name: deletedBy.name } : null,
+  };
+}
+
 async function findOrganizationIssue(organizationId, issueId) {
-  const issue = await Issue.findOne({ _id: issueId, organizationId });
+  const issue = await Issue.findOne({ _id: issueId, organizationId, deletedAt: null });
   if (!issue) {
     throw new AppError(404, 'NOT_FOUND', 'Issue not found');
   }
@@ -78,12 +95,17 @@ async function createIssue(context, payload, actorId) {
   for (let attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt += 1) {
     try {
       return await withTransaction(async (session) => {
-        const count = await Issue.countDocuments({ organizationId }).session(session);
+        const organization = await Organization.findOneAndUpdate(
+          { _id: organizationId },
+          { $inc: { issueCounter: 1 } },
+          { new: true, session },
+        ).select('issueCounter');
+        const nextNumber = organization.issueCounter;
         const [issue] = await Issue.create(
           [
             {
               organizationId,
-              issueNumber: count + 1,
+              issueNumber: nextNumber,
               title: payload.title.trim(),
               description: payload.description.trim(),
               category: payload.category,
@@ -113,7 +135,7 @@ async function listIssues(
   actorId,
   { q, status, category, priority, assignedTechnicianId, unassigned, page = 1, limit = 20 } = {},
 ) {
-  const filter = { organizationId: context.organization._id };
+  const filter = { organizationId: context.organization._id, deletedAt: null };
   if (context.role === 'REPORTER') filter.reporterId = actorId;
   if (status) filter.status = status;
   if (category) filter.category = category;
@@ -242,7 +264,7 @@ async function changeStatus(context, issueId, status, actorId, reason = '') {
 }
 
 async function listAssignedIssues(profileId, { status, page = 1, limit = 20 } = {}) {
-  const filter = { assignedTechnicianId: profileId };
+  const filter = { assignedTechnicianId: profileId, deletedAt: null };
   if (status) filter.status = status;
 
   const total = await Issue.countDocuments(filter);
@@ -262,10 +284,11 @@ async function listAssignedIssues(profileId, { status, page = 1, limit = 20 } = 
 }
 
 async function getAssignedIssue(profileId, issueId) {
-  const issue = await Issue.findOne({ _id: issueId, assignedTechnicianId: profileId }).populate(
-    'organizationId',
-    'name slug',
-  );
+  const issue = await Issue.findOne({
+    _id: issueId,
+    assignedTechnicianId: profileId,
+    deletedAt: null,
+  }).populate('organizationId', 'name slug');
   if (!issue) {
     throw new AppError(404, 'NOT_FOUND', 'Assigned issue not found');
   }
@@ -274,7 +297,11 @@ async function getAssignedIssue(profileId, issueId) {
 
 /** Assigned technicians may only resolve their own IN_PROGRESS issues. */
 async function changeAssignedIssueStatus(profileId, issueId, actorId) {
-  const issue = await Issue.findOne({ _id: issueId, assignedTechnicianId: profileId });
+  const issue = await Issue.findOne({
+    _id: issueId,
+    assignedTechnicianId: profileId,
+    deletedAt: null,
+  });
   if (!issue) {
     throw new AppError(404, 'NOT_FOUND', 'Assigned issue not found');
   }
@@ -300,6 +327,84 @@ async function changeAssignedIssueStatus(profileId, issueId, actorId) {
   return toIssueView(issue);
 }
 
+/** OWNER/ADMIN only. findOrganizationIssue excludes already-deleted issues. */
+async function softDeleteIssue(context, issueId, actorId) {
+  assertOrganizationRole(context, MANAGERS);
+  const issue = await findOrganizationIssue(context.organization._id, issueId);
+
+  issue.deletedAt = new Date();
+  issue.deletedBy = actorId;
+  await issue.save();
+  return toDeletedIssueView(issue);
+}
+
+/** OWNER/ADMIN only. Restores a soft-deleted issue to active state. */
+async function restoreIssue(context, issueId, _actorId) {
+  assertOrganizationRole(context, MANAGERS);
+  const issue = await Issue.findOne({
+    _id: issueId,
+    organizationId: context.organization._id,
+    deletedAt: { $ne: null },
+  });
+  if (!issue) {
+    throw new AppError(404, 'NOT_FOUND', 'Deleted issue not found');
+  }
+
+  issue.deletedAt = null;
+  issue.deletedBy = null;
+  await issue.save();
+  await issue.populate('reporterId', 'name email');
+  await issue.populate({
+    path: 'assignedTechnicianId',
+    select: 'userId verificationStatus availability',
+    populate: { path: 'userId', select: 'name' },
+  });
+  return toIssueView(issue);
+}
+
+/** OWNER/ADMIN only. Permanently deletes a soft-deleted issue and its comments. */
+async function permanentlyDeleteIssue(context, issueId, _actorId) {
+  assertOrganizationRole(context, MANAGERS);
+  const organizationId = context.organization._id;
+
+  return withTransaction(async (session) => {
+    const issue = await Issue.findOne({
+      _id: issueId,
+      organizationId,
+      deletedAt: { $ne: null },
+    }).session(session);
+    if (!issue) {
+      throw new AppError(404, 'NOT_FOUND', 'Deleted issue not found');
+    }
+
+    await IssueComment.deleteMany({
+      issueId: issue._id,
+      organizationId: issue.organizationId,
+    }).session(session);
+    await issue.deleteOne({ session });
+    return { id: issueId.toString(), issueNumber: issue.issueNumber, title: issue.title };
+  });
+}
+
+async function listDeletedIssues(context, { page = 1, limit = 20 } = {}) {
+  assertOrganizationRole(context, MANAGERS);
+  const filter = { organizationId: context.organization._id, deletedAt: { $ne: null } };
+  const total = await Issue.countDocuments(filter);
+  const issues = await Issue.find(filter)
+    .sort({ deletedAt: -1, _id: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .populate('deletedBy', 'name');
+
+  return {
+    items: issues.map(toDeletedIssueView),
+    page,
+    limit,
+    total,
+    totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+  };
+}
+
 module.exports = {
   createIssue,
   listIssues,
@@ -310,4 +415,8 @@ module.exports = {
   listAssignedIssues,
   getAssignedIssue,
   changeAssignedIssueStatus,
+  softDeleteIssue,
+  listDeletedIssues,
+  restoreIssue,
+  permanentlyDeleteIssue,
 };

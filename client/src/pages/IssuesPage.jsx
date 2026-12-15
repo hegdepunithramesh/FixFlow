@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { usePermissions } from '../hooks/usePermissions';
 import * as issueApi from '../services/issueApi';
@@ -28,6 +28,7 @@ const FILTER_KEYS = ['q', 'status', 'priority', 'category', 'assigned', 'page'];
 
 export default function IssuesPage() {
   const { organizationId } = useParams();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { can, role } = usePermissions(organizationId);
   const listAction = useAsyncAction();
@@ -157,8 +158,27 @@ export default function IssuesPage() {
               : 'Issues reported across this organization.'}
           </p>
         </div>
-        {can('createIssue') && <Button onClick={() => setShowCreate(true)}>New issue</Button>}
+        <div className="flex flex-wrap gap-2">
+          {can('viewRecycleBin') && (
+            <Link
+              to={`/organizations/${organizationId}/recycle-bin`}
+              className="inline-flex items-center rounded-control border border-line bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-canvas"
+            >
+              Recycle Bin
+            </Link>
+          )}
+          {can('createIssue') && <Button onClick={() => setShowCreate(true)}>New issue</Button>}
+        </div>
       </div>
+
+      {location.state?.flash && (
+        <div
+          role="status"
+          className="mb-4 rounded-panel border border-success/20 bg-success/5 px-3 py-2 text-sm text-success"
+        >
+          {location.state.flash}
+        </div>
+      )}
 
       <form
         className="mb-5 grid gap-3 rounded-panel border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3"

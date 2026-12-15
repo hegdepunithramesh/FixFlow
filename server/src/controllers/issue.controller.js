@@ -58,6 +58,41 @@ function createIssueController() {
       );
       return res.status(200).json({ success: true, data: { issue } });
     },
+
+    async remove(req, res) {
+      const issue = await issueService.softDeleteIssue(
+        req.organizationContext,
+        req.parsed.params.issueId,
+        req.user.id,
+      );
+      return res.status(200).json({ success: true, data: { issue } });
+    },
+
+    async recycleBin(req, res) {
+      const result = await issueService.listDeletedIssues(
+        req.organizationContext,
+        req.parsed.query,
+      );
+      return res.status(200).json({ success: true, data: result });
+    },
+
+    async restore(req, res) {
+      const issue = await issueService.restoreIssue(
+        req.organizationContext,
+        req.parsed.params.issueId,
+        req.user.id,
+      );
+      return res.status(200).json({ success: true, data: { issue } });
+    },
+
+    async permanentDelete(req, res) {
+      const result = await issueService.permanentlyDeleteIssue(
+        req.organizationContext,
+        req.parsed.params.issueId,
+        req.user.id,
+      );
+      return res.status(200).json({ success: true, data: { issue: result } });
+    },
   };
 }
 

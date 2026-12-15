@@ -18,6 +18,8 @@ const PERMISSIONS = {
   createIssue: ['OWNER', 'ADMIN', 'REPORTER'],
   manageIssues: ['OWNER', 'ADMIN'],
   viewAllIssues: ['OWNER', 'ADMIN'],
+  deleteIssue: ['OWNER', 'ADMIN'],
+  viewRecycleBin: ['OWNER', 'ADMIN'],
 };
 
 export function usePermissions(organizationId) {

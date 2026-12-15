@@ -139,10 +139,27 @@ All routes below require an ACTIVE membership for `:organizationId`; roles are r
 | PATCH  | `/api/organizations/:organizationId/issues/:issueId`        | OWNER/ADMIN          | `{ title?, description?, category?, priority?, dueDate?, location? }`                |
 | POST   | `/api/organizations/:organizationId/issues/:issueId/assign` | OWNER/ADMIN          | `{ technicianId }` (global TechnicianProfile id)                                     |
 | PATCH  | `/api/organizations/:organizationId/issues/:issueId/status` | OWNER/ADMIN          | `{ status, reason? }`                                                                |
+| POST   | `/api/organizations/:organizationId/issues/:issueId/delete` | OWNER/ADMIN          | — (soft-deletes the issue)                                                           |
 
 `category` is one of `ELECTRICAL`, `PLUMBING`, `NETWORK`, `MAINTENANCE`, `CLEANING`, `SECURITY`, `OTHER`; `priority` is `LOW`, `MEDIUM`, `HIGH`, `URGENT`; `status` is `OPEN`, `ACKNOWLEDGED`, `IN_PROGRESS`, `ON_HOLD`, `RESOLVED`, `CLOSED`. `q` searches issue number (with or without `#`) and title; `assignedTechnicianId` filters by profile id and `unassigned=true|false` filters unassigned/assigned issues. Invalid pagination or filter values return `400 VALIDATION_ERROR`. Reporters can create issues and see only their own; cross-organization issue access returns 404. `PATCH` cannot change reporter, organization, status or assignment.
 
 Assignment requires the referenced profile to be `VERIFIED` and `AVAILABLE` at operation time (`409 TECHNICIAN_NOT_ELIGIBLE`); a profile alone never grants organization access. Valid transitions are `OPEN → ACKNOWLEDGED → IN_PROGRESS → ON_HOLD → IN_PROGRESS → RESOLVED → CLOSED`, with reopen via `RESOLVED/CLOSED → IN_PROGRESS` (Owner/Admin only). Invalid transitions return `409 INVALID_STATUS_TRANSITION`. `resolvedAt` and `closedAt` are set and cleared consistently; status and assignment changes are stored internally for a future activity timeline.
+
+## Recycle Bin (soft-deleted issues)
+
+Soft-deleting an issue sets `deletedAt`/`deletedBy` on the issue document instead of removing it. The document, its embedded status/assignment history and its comments are preserved. A soft-deleted issue is excluded from every normal surface: organization issue lists and details, assigned-technician lists and details, and comment/activity access (all return `404 NOT_FOUND`).
+
+| Method | URL                                                               | Auth        | Body / query  |
+| ------ | ----------------------------------------------------------------- | ----------- | ------------- |
+| GET    | `/api/organizations/:organizationId/recycle-bin`                  | OWNER/ADMIN | `page, limit` |
+| POST   | `/api/organizations/:organizationId/recycle-bin/:issueId/restore` | OWNER/ADMIN | —             |
+| DELETE | `/api/organizations/:organizationId/recycle-bin/:issueId`         | OWNER/ADMIN | —             |
+
+- `GET .../recycle-bin` lists only soft-deleted issues of the caller's organization, most recently deleted first (`deletedAt` descending). Each item is `{ id, organizationId, issueNumber, title, deletedAt, deletedBy, deletedByUser: { id, name } | null }`, paginated as `{ items, page, limit, total, totalPages }`. Only validated `page` (≥ 1) and `limit` (≤ 100, default 20) are accepted.
+- `POST .../recycle-bin/:issueId/restore` clears `deletedAt`/`deletedBy`, making the issue visible in normal listings again with its history and comments intact. It returns `200` with the full issue view. Restoring an active, missing or other-organization issue returns `404 NOT_FOUND`.
+- `DELETE .../recycle-bin/:issueId` permanently removes a soft-deleted issue **and its comments** in one transaction. It returns `200` with `{ issue: { id, issueNumber, title } }`. Permanent deletion of an active, missing or other-organization issue returns `404 NOT_FOUND`. There is no undo.
+- Authorization is always derived from the caller's ACTIVE membership in the addressed organization: `REPORTER` members, technicians (who have no membership) and Platform Super Admins without membership receive `403 FORBIDDEN`. Organization and issue IDs supplied by the client are never trusted beyond scoping the lookup.
+- Issue numbers are allocated from a monotonic per-organization counter (`Organization.issueCounter`), so a number is never reused even after permanent deletion.
 
 ## Issue comments (organization members)
 

@@ -54,6 +54,9 @@ const issueSchema = new mongoose.Schema(
     location: { type: String, trim: true, maxlength: 240, default: '' },
     resolvedAt: { type: Date, default: null },
     closedAt: { type: Date, default: null },
+    // Soft deletion: the document and its history are preserved. Null means active.
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     // Internal history for the future Phase 5 activity timeline.
     statusHistory: { type: [statusChangeSchema], default: [] },
     assignmentHistory: { type: [assignmentChangeSchema], default: [] },
@@ -67,6 +70,7 @@ issueSchema.index({ organizationId: 1, reporterId: 1, createdAt: -1 });
 issueSchema.index({ organizationId: 1, assignedTechnicianId: 1 });
 issueSchema.index({ organizationId: 1, category: 1 });
 issueSchema.index({ organizationId: 1, priority: 1 });
+issueSchema.index({ organizationId: 1, deletedAt: -1 });
 
 issueSchema.methods.toPublic = function toPublic() {
   return {

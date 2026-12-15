@@ -142,6 +142,7 @@ const CRITICAL_INDEX_SPECS = Object.freeze([
       { keys: { organizationId: 1, assignedTechnicianId: 1 }, options: {} },
       { keys: { organizationId: 1, category: 1 }, options: {} },
       { keys: { organizationId: 1, priority: 1 }, options: {} },
+      { keys: { organizationId: 1, deletedAt: -1 }, options: {} },
     ],
   },
   {

@@ -63,6 +63,11 @@ export default function Sidebar() {
             <NavLink to={`/organizations/${selectedId}/issues`} className={linkClass}>
               Issues
             </NavLink>
+            {can('viewRecycleBin') && (
+              <NavLink to={`/organizations/${selectedId}/recycle-bin`} className={linkClass}>
+                Recycle Bin
+              </NavLink>
+            )}
             <NavLink to={`/organizations/${selectedId}/members`} className={linkClass}>
               Members
             </NavLink>

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAsyncAction } from '../hooks/useAsyncAction';
 import { usePermissions } from '../hooks/usePermissions';
 import * as issueApi from '../services/issueApi';
@@ -18,11 +18,14 @@ import ActivityTimeline from '../components/ActivityTimeline';
 export default function IssueDetailPage() {
   const { organizationId, issueId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { can } = usePermissions(organizationId);
   const loadAction = useAsyncAction();
   const updateAction = useAsyncAction();
   const assignAction = useAsyncAction();
   const statusAction = useAsyncAction();
+  const deleteAction = useAsyncAction();
+  const deleteSubmittingRef = useRef(false);
   const [issue, setIssue] = useState(null);
   const [technicians, setTechnicians] = useState([]);
   const [category, setCategory] = useState('OTHER');
@@ -117,6 +120,26 @@ export default function IssueDetailPage() {
     performStatus(nextStatus);
   }
 
+  async function performDelete() {
+    if (deleteSubmittingRef.current) return;
+    deleteSubmittingRef.current = true;
+    setMessage('');
+    try {
+      await deleteAction.run(() => issueApi.softDelete(organizationId, issueId));
+      setConfirm(null);
+      navigate(`/organizations/${organizationId}/issues`, {
+        state: {
+          ...(location.state || {}),
+          flash: `Issue #${issue.issueNumber} was moved to the Recycle Bin.`,
+        },
+      });
+    } catch {
+      // Error is displayed by the delete action state.
+    } finally {
+      deleteSubmittingRef.current = false;
+    }
+  }
+
   if (loadAction.state === 'loading') return <Spinner label="Loading issue…" />;
   if (loadAction.error || !issue) {
     return <ErrorBanner error={loadAction.error} onRetry={load} />;
@@ -149,6 +172,7 @@ export default function IssueDetailPage() {
       <ErrorBanner error={updateAction.error} />
       <ErrorBanner error={assignAction.error} />
       <ErrorBanner error={statusAction.error} />
+      <ErrorBanner error={deleteAction.error} />
       {message && (
         <div
           role="status"
@@ -286,6 +310,24 @@ export default function IssueDetailPage() {
                 ))}
               </div>
             </section>
+
+            {can('deleteIssue') && (
+              <section className="rounded-panel border border-danger/30 bg-surface p-5">
+                <h2 className="font-display text-base font-semibold text-ink">Danger zone</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Delete this issue to move it to the organization Recycle Bin.
+                </p>
+                <div className="mt-4">
+                  <Button
+                    variant="danger"
+                    disabled={deleteAction.state === 'loading'}
+                    onClick={() => setConfirm({ type: 'delete' })}
+                  >
+                    Delete issue
+                  </Button>
+                </div>
+              </section>
+            )}
           </div>
         )}
       </div>
@@ -311,6 +353,16 @@ export default function IssueDetailPage() {
           busy={statusAction.state === 'loading'}
           onCancel={() => setConfirm(null)}
           onConfirm={() => performStatus(confirm.nextStatus)}
+        />
+      )}
+      {confirm?.type === 'delete' && (
+        <ConfirmDialog
+          title="Delete issue"
+          message="Move this issue to the Recycle Bin? It will no longer appear in normal issue lists."
+          confirmLabel="Move to Recycle Bin"
+          busy={deleteAction.state === 'loading'}
+          onCancel={() => setConfirm(null)}
+          onConfirm={performDelete}
         />
       )}
     </div>

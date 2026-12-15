@@ -37,6 +37,9 @@ const organizationSchema = new mongoose.Schema(
       default: 'ACTIVE',
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Monotonic per-organization issue number source. Numbers are never reused,
+    // even after an issue is permanently deleted. Never exposed by toPublic().
+    issueCounter: { type: Number, default: 0 },
     // Internal transfer coordination fields; never exposed by toPublic().
     transferLockId: { type: String, default: null },
     transferLockAt: { type: Date, default: null },

@@ -11,6 +11,7 @@ const {
   assignIssueSchema,
   changeStatusSchema,
   listIssuesQuerySchema,
+  listRecycleBinQuerySchema,
   organizationIdParamSchema,
   orgIssueParamsSchema,
 } = require('../validations/issue.schema');
@@ -71,6 +72,38 @@ function createIssueRoutes({ env }) {
     managers,
     validate({ params: orgIssueParamsSchema, body: changeStatusSchema }),
     asyncHandler(controller.changeStatus),
+  );
+  router.post(
+    '/:organizationId/issues/:issueId/delete',
+    authenticate,
+    context,
+    managers,
+    validate({ params: orgIssueParamsSchema }),
+    asyncHandler(controller.remove),
+  );
+  router.get(
+    '/:organizationId/recycle-bin',
+    authenticate,
+    context,
+    managers,
+    validate({ params: organizationIdParamSchema, query: listRecycleBinQuerySchema }),
+    asyncHandler(controller.recycleBin),
+  );
+  router.post(
+    '/:organizationId/recycle-bin/:issueId/restore',
+    authenticate,
+    context,
+    managers,
+    validate({ params: orgIssueParamsSchema }),
+    asyncHandler(controller.restore),
+  );
+  router.delete(
+    '/:organizationId/recycle-bin/:issueId',
+    authenticate,
+    context,
+    managers,
+    validate({ params: orgIssueParamsSchema }),
+    asyncHandler(controller.permanentDelete),
   );
 
   return router;
