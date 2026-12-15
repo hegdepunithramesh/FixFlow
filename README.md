@@ -582,9 +582,8 @@ The application is designed for deployment using:
 
 ### Live Application
 
-- **Frontend:** To be added after deployment.
-- **Backend API:** To be added after deployment.
-- **GitHub Repository:** To be added.
+- **Application Link:** https://fixflowpro.vercel.app/
+- **GitHub Repository:** https://github.com/hegdepunithramesh/FixFlow
 
 ## AI-Assisted Development Experience
 
