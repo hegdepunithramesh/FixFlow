@@ -13,6 +13,7 @@ Instead of relying on scattered WhatsApp messages, phone calls or manual follow-
 ## Key Features
 
 ### Authentication & Organization Management
+
 - User authentication with access and refresh token handling.
 - Organization creation and management.
 - Organization memberships with role-based access.
@@ -21,6 +22,7 @@ Instead of relying on scattered WhatsApp messages, phone calls or manual follow-
 - Platform-level Super Admin management.
 
 ### Issue Management
+
 - Create and manage organization issues.
 - Organization-specific issue numbering.
 - Issue categories, priorities and statuses.
@@ -30,6 +32,7 @@ Instead of relying on scattered WhatsApp messages, phone calls or manual follow-
 - Status transitions and resolution tracking.
 
 ### Collaboration
+
 - Issue-level comments and discussions.
 - Edit and delete permissions for comments.
 - Activity timeline showing issue status and assignment changes.
@@ -37,6 +40,7 @@ Instead of relying on scattered WhatsApp messages, phone calls or manual follow-
 - Organization-scoped access to issue discussions and history.
 
 ### Technician Management
+
 - Dedicated technician profiles.
 - Technician verification and suspension lifecycle.
 - Technician availability management.
@@ -44,12 +48,14 @@ Instead of relying on scattered WhatsApp messages, phone calls or manual follow-
 - Verified and available technicians can be listed for assignment.
 
 ### Platform Administration
+
 - Separate Platform Super Admin capabilities.
 - Protected CLI-based Super Admin bootstrap.
 - Platform-level technician verification and suspension.
 - Organization-level permissions remain separate from platform administration.
 
 ### Recycle Bin & Issue Recovery
+
 - Phase 6 is currently under development.
 - Final functionality and availability will be documented after implementation and testing.
 
@@ -57,22 +63,22 @@ Instead of relying on scattered WhatsApp messages, phone calls or manual follow-
 
 ## Technology Stack
 
-| Layer | Technologies |
-|---|---|
-| Frontend | React, JavaScript, Vite |
-| Styling | Tailwind CSS |
-| Routing | React Router |
-| State Management | Context API |
-| HTTP Client | Axios |
-| Backend | Node.js, Express.js |
-| Database | MongoDB, Mongoose |
-| Authentication | JWT, refresh-token cookies |
-| Validation | Zod |
-| Backend Testing | Jest, Supertest |
+| Layer            | Technologies                  |
+| ---------------- | ----------------------------- |
+| Frontend         | React, JavaScript, Vite       |
+| Styling          | Tailwind CSS                  |
+| Routing          | React Router                  |
+| State Management | Context API                   |
+| HTTP Client      | Axios                         |
+| Backend          | Node.js, Express.js           |
+| Database         | MongoDB, Mongoose             |
+| Authentication   | JWT, refresh-token cookies    |
+| Validation       | Zod                           |
+| Backend Testing  | Jest, Supertest               |
 | Frontend Testing | Vitest, React Testing Library |
-| Code Quality | ESLint, Prettier |
-| Deployment | MongoDB Atlas, Render, Vercel |
-| Version Control | Git, GitHub |
+| Code Quality     | ESLint, Prettier              |
+| Deployment       | MongoDB Atlas, Render, Vercel |
+| Version Control  | Git, GitHub                   |
 
 The application is organized as an npm workspace monorepo containing separate client and server applications.
 
@@ -142,13 +148,13 @@ flowchart TB
 
 FixFlow uses organization-scoped permissions rather than storing a single global organization role on the user.
 
-| Role | Scope | Responsibilities |
-|---|---|---|
-| SUPER_ADMIN | Platform | Platform administration and technician verification |
-| OWNER | Organization | Organization management and issue administration |
-| ADMIN | Organization | Manage and assign organization issues |
-| REPORTER | Organization | Create issues and access their own reported issues |
-| TECHNICIAN | Assigned issues | View and update issues assigned to them |
+| Role        | Scope           | Responsibilities                                    |
+| ----------- | --------------- | --------------------------------------------------- |
+| SUPER_ADMIN | Platform        | Platform administration and technician verification |
+| OWNER       | Organization    | Organization management and issue administration    |
+| ADMIN       | Organization    | Manage and assign organization issues               |
+| REPORTER    | Organization    | Create issues and access their own reported issues  |
+| TECHNICIAN  | Assigned issues | View and update issues assigned to them             |
 
 ### Authorization Design
 
@@ -292,21 +298,21 @@ The backend exposes REST APIs under the existing Express route structure.
 
 The following are representative implemented endpoints.
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` | Process liveness |
-| GET | `/ready` | Database and index readiness |
-| POST | `/api/organizations/:organizationId/issues` | Create an issue |
-| GET | `/api/organizations/:organizationId/issues` | List organization issues |
-| GET | `/api/organizations/:organizationId/issues/:issueId` | Get issue details |
-| PATCH | `/api/organizations/:organizationId/issues/:issueId` | Update issue details |
-| POST | `/api/organizations/:organizationId/issues/:issueId/assign` | Assign a technician |
-| PATCH | `/api/organizations/:organizationId/issues/:issueId/status` | Update issue status |
-| GET | `/api/organizations/:organizationId/issues/:issueId/comments` | List issue comments |
-| POST | `/api/organizations/:organizationId/issues/:issueId/comments` | Add a comment |
-| GET | `/api/organizations/:organizationId/issues/:issueId/activities` | Retrieve issue activity history |
-| GET | `/api/technician/issues` | List assigned technician issues |
-| GET | `/api/technician/issues/:issueId` | Retrieve an assigned issue |
+| Method | Endpoint                                                        | Purpose                         |
+| ------ | --------------------------------------------------------------- | ------------------------------- |
+| GET    | `/health`                                                       | Process liveness                |
+| GET    | `/ready`                                                        | Database and index readiness    |
+| POST   | `/api/organizations/:organizationId/issues`                     | Create an issue                 |
+| GET    | `/api/organizations/:organizationId/issues`                     | List organization issues        |
+| GET    | `/api/organizations/:organizationId/issues/:issueId`            | Get issue details               |
+| PATCH  | `/api/organizations/:organizationId/issues/:issueId`            | Update issue details            |
+| POST   | `/api/organizations/:organizationId/issues/:issueId/assign`     | Assign a technician             |
+| PATCH  | `/api/organizations/:organizationId/issues/:issueId/status`     | Update issue status             |
+| GET    | `/api/organizations/:organizationId/issues/:issueId/comments`   | List issue comments             |
+| POST   | `/api/organizations/:organizationId/issues/:issueId/comments`   | Add a comment                   |
+| GET    | `/api/organizations/:organizationId/issues/:issueId/activities` | Retrieve issue activity history |
+| GET    | `/api/technician/issues`                                        | List assigned technician issues |
+| GET    | `/api/technician/issues/:issueId`                               | Retrieve an assigned issue      |
 
 Additional authentication, organization, membership, invitation, technician and administration endpoints are documented in [`docs/api.md`](docs/api.md).
 
@@ -347,24 +353,24 @@ Do not commit environment files or expose credentials.
 
 Create `server/.env`:
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `MONGODB_URI` | Yes | MongoDB connection string |
-| `CLIENT_ORIGINS` | Yes | Comma-separated exact frontend origins |
-| `JWT_ACCESS_SECRET` | Yes | At least 32 characters; access-token signing |
-| `FINGERPRINT_HASH_SECRET` | Yes | At least 32 characters; refresh fingerprint hashing |
-| `REFRESH_TOKEN_ENCRYPTION_KEY` | Yes | Base64 encoding of exactly 32 bytes |
-| `REFRESH_TOKEN_ENCRYPTION_KEY_ID` | Yes | Active encryption key identifier |
-| `REFRESH_TOKEN_ENCRYPTION_PREVIOUS_KEY` | No | Previous key for rotation |
-| `REFRESH_TOKEN_ENCRYPTION_PREVIOUS_KEY_ID` | No | Previous key identifier |
-| `COOKIE_DOMAIN` | No | Optional production cookie domain |
-| `COOKIE_SAME_SITE` | No | `lax` or `none` |
-| `TRUST_PROXY` | No | Express trust-proxy hop count |
-| `LOG_LEVEL` | No | Logging configuration |
-| `PORT` | No | API port |
-| `RATE_LIMIT_*` | No | Rate-limit configuration |
-| `*_RATE_LIMIT_MAX` | No | Individual rate-limit maximums |
-| `SUPER_ADMIN_EMAIL` | No | Email used by the Super Admin bootstrap CLI |
+| Variable                                   | Required | Purpose                                             |
+| ------------------------------------------ | -------- | --------------------------------------------------- |
+| `MONGODB_URI`                              | Yes      | MongoDB connection string                           |
+| `CLIENT_ORIGINS`                           | Yes      | Comma-separated exact frontend origins              |
+| `JWT_ACCESS_SECRET`                        | Yes      | At least 32 characters; access-token signing        |
+| `FINGERPRINT_HASH_SECRET`                  | Yes      | At least 32 characters; refresh fingerprint hashing |
+| `REFRESH_TOKEN_ENCRYPTION_KEY`             | Yes      | Base64 encoding of exactly 32 bytes                 |
+| `REFRESH_TOKEN_ENCRYPTION_KEY_ID`          | Yes      | Active encryption key identifier                    |
+| `REFRESH_TOKEN_ENCRYPTION_PREVIOUS_KEY`    | No       | Previous key for rotation                           |
+| `REFRESH_TOKEN_ENCRYPTION_PREVIOUS_KEY_ID` | No       | Previous key identifier                             |
+| `COOKIE_DOMAIN`                            | No       | Optional production cookie domain                   |
+| `COOKIE_SAME_SITE`                         | No       | `lax` or `none`                                     |
+| `TRUST_PROXY`                              | No       | Express trust-proxy hop count                       |
+| `LOG_LEVEL`                                | No       | Logging configuration                               |
+| `PORT`                                     | No       | API port                                            |
+| `RATE_LIMIT_*`                             | No       | Rate-limit configuration                            |
+| `*_RATE_LIMIT_MAX`                         | No       | Individual rate-limit maximums                      |
+| `SUPER_ADMIN_EMAIL`                        | No       | Email used by the Super Admin bootstrap CLI         |
 
 `NODE_ENV=production` enables secure refresh cookies.
 
@@ -404,18 +410,18 @@ The API uses the configured `PORT` and defaults to port `4000`.
 
 ## Available Scripts
 
-| Command | Purpose |
-|---|---|
-| `npm run dev:server` | Start API in watch mode |
-| `npm run dev:client` | Start Vite frontend |
-| `npm run lint` | Run ESLint across both workspaces |
-| `npm run format:check` | Check Prettier formatting |
-| `npm run format` | Format project files |
-| `npm test` | Run server Jest and client Vitest suites |
-| `npm run build` | Build both workspaces |
+| Command                                                                 | Purpose                                               |
+| ----------------------------------------------------------------------- | ----------------------------------------------------- |
+| `npm run dev:server`                                                    | Start API in watch mode                               |
+| `npm run dev:client`                                                    | Start Vite frontend                                   |
+| `npm run lint`                                                          | Run ESLint across both workspaces                     |
+| `npm run format:check`                                                  | Check Prettier formatting                             |
+| `npm run format`                                                        | Format project files                                  |
+| `npm test`                                                              | Run server Jest and client Vitest suites              |
+| `npm run build`                                                         | Build both workspaces                                 |
 | `npm run bootstrap:super-admin --workspace server -- --email=<address>` | Grant Platform Super Admin to an existing active user |
-| `npm run verify:transactions --workspace server` | Verify transaction commit and rollback |
-| `npm run audit:legacy-data --workspace server` | Generate a read-only legacy technician data report |
+| `npm run verify:transactions --workspace server`                        | Verify transaction commit and rollback                |
+| `npm run audit:legacy-data --workspace server`                          | Generate a read-only legacy technician data report    |
 
 ---
 
@@ -511,11 +517,11 @@ AI development tools were used as development assistance during the project. All
 
 The assessment requires documenting 3–5 genuine Code0-assisted activities.
 
-| Activity | Code0 assistance | Independent verification | Outcome |
-|---|---|---|---|
-| 1. To be documented | To be filled after actual Code0 usage | Tests and code review | To be updated |
-| 2. To be documented | To be filled after actual Code0 usage | Tests and code review | To be updated |
-| 3. To be documented | To be filled after actual Code0 usage | Tests and code review | To be updated |
+| Activity            | Code0 assistance                      | Independent verification | Outcome       |
+| ------------------- | ------------------------------------- | ------------------------ | ------------- |
+| 1. To be documented | To be filled after actual Code0 usage | Tests and code review    | To be updated |
+| 2. To be documented | To be filled after actual Code0 usage | Tests and code review    | To be updated |
+| 3. To be documented | To be filled after actual Code0 usage | Tests and code review    | To be updated |
 
 Only activities actually performed using Code0 should be included in the final submission.
 
