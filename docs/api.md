@@ -144,6 +144,21 @@ All routes below require an ACTIVE membership for `:organizationId`; roles are r
 
 Assignment requires the referenced profile to be `VERIFIED` and `AVAILABLE` at operation time (`409 TECHNICIAN_NOT_ELIGIBLE`); a profile alone never grants organization access. Valid transitions are `OPEN → ACKNOWLEDGED → IN_PROGRESS → ON_HOLD → IN_PROGRESS → RESOLVED → CLOSED`, with reopen via `RESOLVED/CLOSED → IN_PROGRESS` (Owner/Admin only). Invalid transitions return `409 INVALID_STATUS_TRANSITION`. `resolvedAt` and `closedAt` are set and cleared consistently; status and assignment changes are stored internally for a future activity timeline.
 
+## Issue comments (organization members)
+
+All routes require an ACTIVE membership for `:organizationId`; the role is resolved from that membership by the backend. Technicians (no membership) and Platform Super Admins without membership receive `403 FORBIDDEN`.
+
+| Method | URL                                                                      | Auth                 | Body / query  |
+| ------ | ------------------------------------------------------------------------ | -------------------- | ------------- |
+| GET    | `/api/organizations/:organizationId/issues/:issueId/comments`            | OWNER/ADMIN/REPORTER | `page, limit` |
+| POST   | `/api/organizations/:organizationId/issues/:issueId/comments`            | OWNER/ADMIN/REPORTER | `{ content }` |
+| PATCH  | `/api/organizations/:organizationId/issues/:issueId/comments/:commentId` | Comment author only  | `{ content }` |
+| DELETE | `/api/organizations/:organizationId/issues/:issueId/comments/:commentId` | Comment author only  | —             |
+
+Owners/Admins may view and add comments on any issue in their organization; Reporters may do so only on issues they reported. Only the authenticated author may edit or delete a comment. Access to the issue is re-validated on every operation: a missing or cross-organization issue returns `404 NOT_FOUND`, an unauthorized reporter returns `403 FORBIDDEN`, and editing/deleting another author's comment returns `403 FORBIDDEN`. A comment that does not belong to the addressed issue returns 404.
+
+`content` is a trimmed string of 1–2000 characters (`400 VALIDATION_ERROR` for empty, whitespace-only, oversized or non-string values). Bodies are strict objects: client-supplied `authorId`, `authorRole`, `issueId` or `organizationId` are rejected. Identity and scope are derived from the authenticated server context; `authorRole` is a display-only snapshot and is never used for authorization. Listing is paginated (`page` ≥ 1, `limit` ≤ 100, defaults 1/20) and ordered oldest-first by `createdAt`/`_id`; the response is `{ items, page, limit, total, totalPages }`. Create returns `201` with `{ comment }`; update returns `200` with the updated `{ comment }` (including `editedAt`); delete returns `200` with `{ comment: { id } }`.
+
 ## Issues (assigned technicians)
 
 These routes require authentication plus a `TechnicianProfile`; they return only issues assigned to that profile. A technician cannot use the organization-scoped routes above without a membership.
@@ -155,6 +170,41 @@ These routes require authentication plus a `TechnicianProfile`; they return only
 | PATCH  | `/api/technician/issues/:issueId/status` | Authenticated technician | `{ status: 'RESOLVED' }` |
 
 An assigned technician may mark only their own `IN_PROGRESS` issue `RESOLVED`; other transitions return `409 INVALID_STATUS_TRANSITION` and arbitrary status values return `400`. Unassigned or unrelated issues return 404. A Platform Super Admin gains no automatic issue access.
+
+## Issue comments (assigned technicians)
+
+These routes require authentication plus a `TechnicianProfile`; no organization membership is needed. They expose comments only on issues assigned to that profile.
+
+| Method | URL                                                   | Auth                     | Body / query  |
+| ------ | ----------------------------------------------------- | ------------------------ | ------------- |
+| GET    | `/api/technician/issues/:issueId/comments`            | Authenticated technician | `page, limit` |
+| POST   | `/api/technician/issues/:issueId/comments`            | Authenticated technician | `{ content }` |
+| PATCH  | `/api/technician/issues/:issueId/comments/:commentId` | Comment author only      | `{ content }` |
+| DELETE | `/api/technician/issues/:issueId/comments/:commentId` | Comment author only      | —             |
+
+An unassigned or unrelated issue returns `404 NOT_FOUND`; a user without a TechnicianProfile returns `403 FORBIDDEN`. Validation, pagination, ordering, response shapes, status codes and author-only edit/delete rules match the organization-member comment endpoints above. Comments created through these routes carry the issue's `organizationId`, so a technician cannot post into another organization by choosing an ID.
+
+## Issue activity (organization members)
+
+Read-only; requires an ACTIVE membership for `:organizationId`, with the role resolved from that membership. The response is sourced from the issue's existing `statusHistory` and `assignmentHistory` arrays — no activity record is written by this endpoint.
+
+| Method | URL                                                             | Auth                 | Query         |
+| ------ | --------------------------------------------------------------- | -------------------- | ------------- |
+| GET    | `/api/organizations/:organizationId/issues/:issueId/activities` | OWNER/ADMIN/REPORTER | `page, limit` |
+
+Owners/Admins may read activity for any issue in their organization; Reporters only for issues they reported (another reporter's issue returns `403 FORBIDDEN`). A missing or cross-organization issue returns `404 NOT_FOUND`; a Platform Super Admin without membership returns `403 FORBIDDEN`. Only validated `page` (≥ 1) and `limit` (≤ 100, default 20) are accepted; invalid values return `400 VALIDATION_ERROR`.
+
+The response is `{ success: true, data: { items, page, limit, total, totalPages } }`, ordered oldest-first by `at`. Each item has `id`, `type` (`STATUS_CHANGE` or `ASSIGNMENT_CHANGE`), `at`, `actorId`, `actor` (`{ id, name }` or null), and either `fromStatus`/`toStatus`/`reason` for status changes or `action` (`ASSIGNED`/`REASSIGNED`), `previousTechnicianId`/`previousTechnician` and `technicianId`/`technician` for assignment changes. Names fall back to the stored ID when the referenced user or profile no longer exists. Listing is read-only: calling it repeatedly returns the same entries.
+
+## Issue activity (assigned technicians)
+
+Requires authentication plus a `TechnicianProfile`; no organization membership is needed. Only issues assigned to that profile are visible.
+
+| Method | URL                                          | Auth                     | Query         |
+| ------ | -------------------------------------------- | ------------------------ | ------------- |
+| GET    | `/api/technician/issues/:issueId/activities` | Authenticated technician | `page, limit` |
+
+Unassigned or unrelated issues return `404 NOT_FOUND`; a user without a TechnicianProfile returns `403 FORBIDDEN`. Response shape, ordering, item fields, pagination and error codes match the organization-member activity endpoint above.
 
 ## Transaction verification
 

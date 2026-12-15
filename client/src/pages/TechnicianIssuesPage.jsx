@@ -9,6 +9,8 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorBanner from '../components/ui/ErrorBanner';
 import Modal from '../components/ui/Modal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
+import CommentSection from '../components/CommentSection';
+import ActivityTimeline from '../components/ActivityTimeline';
 
 export default function TechnicianIssuesPage() {
   const listAction = useAsyncAction();
@@ -152,6 +154,8 @@ export default function TechnicianIssuesPage() {
             Created {new Date(selected.createdAt).toLocaleString()} · Updated{' '}
             {new Date(selected.updatedAt).toLocaleString()}
           </p>
+          <CommentSection issueId={selected.id} scope="technician" />
+          <ActivityTimeline issueId={selected.id} scope="technician" />
           <div className="mt-5 flex justify-end gap-2">
             {selected.status === 'IN_PROGRESS' && (
               <Button

@@ -10,6 +10,14 @@ const { createTechnicianRoutes } = require('./technician.routes');
 const { createPlatformAdminRoutes } = require('./platformAdmin.routes');
 const { createIssueRoutes } = require('./issue.routes');
 const { createTechnicianIssueRoutes } = require('./technicianIssue.routes');
+const {
+  createOrganizationCommentRoutes,
+  createTechnicianCommentRoutes,
+} = require('./comment.routes');
+const {
+  createOrganizationActivityRoutes,
+  createTechnicianActivityRoutes,
+} = require('./activity.routes');
 const { createOriginCheck } = require('../middleware/originCheck');
 const { createReadinessGate } = require('../middleware/readinessGate');
 const { createApiRateLimiter } = require('../middleware/rateLimit');
@@ -36,6 +44,10 @@ function createRoutes({ env, logger, getDatabaseState, readiness } = {}) {
   router.use('/api/platform', createPlatformAdminRoutes({ env }));
   router.use('/api/organizations', createIssueRoutes({ env }));
   router.use('/api/technician', createTechnicianIssueRoutes({ env }));
+  router.use('/api/organizations', createOrganizationCommentRoutes({ env }));
+  router.use('/api/technician', createTechnicianCommentRoutes({ env }));
+  router.use('/api/organizations', createOrganizationActivityRoutes({ env }));
+  router.use('/api/technician', createTechnicianActivityRoutes({ env }));
 
   router.use('/api', (_req, _res, next) =>
     next(new AppError(404, 'NOT_FOUND', 'Endpoint not found')),
